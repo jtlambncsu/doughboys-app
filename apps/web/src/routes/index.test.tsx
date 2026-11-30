@@ -104,6 +104,37 @@ describe('leaderboard', () => {
   });
 });
 
+describe('latest episode', () => {
+  it('shows the newest episode above the leaderboard, with its score in forks', async () => {
+    seedBoard();
+    db.add({
+      slug: 'Arby’s with Someone New',
+      title: 'Arby’s with Someone New',
+      restaurant: 'Arby’s',
+      averageForks: 3.25,
+      releaseDate: '2026-11-19',
+    });
+    renderApp('/');
+
+    const card = await screen.findByRole('link', {
+      name: 'Latest episode: Arby’s with Someone New',
+    });
+    expect(card).toHaveTextContent('Nov 19, 2026');
+    expect(card).toHaveTextContent('3.25');
+    await userEvent.click(card);
+    expect(
+      await screen.findByRole('heading', { name: 'Arby’s with Someone New', level: 1 }),
+    ).toBeInTheDocument();
+  });
+
+  it('hides while searching', async () => {
+    seedBoard();
+    renderApp('/?q=taco');
+    await screen.findByRole('list', { name: 'Chains' });
+    expect(screen.queryByRole('link', { name: /^Latest episode/ })).not.toBeInTheDocument();
+  });
+});
+
 describe('branding', () => {
   it('says it is an unofficial fan app next to the name, and credits the wiki', async () => {
     seedEpisodes();

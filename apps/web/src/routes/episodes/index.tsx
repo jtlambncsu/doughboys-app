@@ -2,8 +2,11 @@ import { useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { z } from 'zod';
-import { episodesQueryOptions } from '@/api/queries';
+import { chainSlug } from '@doughboys-app/shared';
+import { chainsQueryOptions, episodesQueryOptions } from '@/api/queries';
+import { ChainLogo } from '@/components/ChainLogo';
 import { ForkScore } from '@/components/ForkScore';
+import { ForkTines } from '@/components/ForkTines';
 import { ListSkeleton } from '@/components/ListSkeleton';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -20,7 +23,12 @@ export const Route = createFileRoute('/episodes/')({
     q: z.string().optional(),
     series: seriesFilter.optional(),
   }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(episodesQueryOptions(context.api)),
+  loader: ({ context }) =>
+    Promise.all([
+      context.queryClient.ensureQueryData(episodesQueryOptions(context.api)),
+      // For each episode's chain logo.
+      context.queryClient.ensureQueryData(chainsQueryOptions(context.api)),
+    ]),
   pendingComponent: ListSkeleton,
   component: Episodes,
 });
@@ -30,6 +38,8 @@ function Episodes() {
   const { q = '', series = 'main' } = Route.useSearch();
   const navigate = Route.useNavigate();
   const { data: episodes } = useSuspenseQuery(episodesQueryOptions(api));
+  const { data: chains } = useSuspenseQuery(chainsQueryOptions(api));
+  const domains = new Map(chains.map((c) => [c.slug, c.domain]));
   const [limit, setLimit] = useState(PAGE);
 
   const shown = episodes.filter(
@@ -81,6 +91,11 @@ function Episodes() {
                   params={{ slug: episode.slug }}
                   className="hover:bg-accent flex items-center gap-3 px-3 py-2.5"
                 >
+                  <ChainLogo
+                    name={episode.restaurant ?? episode.title}
+                    domain={episode.restaurant && domains.get(chainSlug(episode.restaurant))}
+                    size={32}
+                  />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{episode.title}</span>
                     <span className="text-muted-foreground text-xs">
@@ -92,7 +107,12 @@ function Episodes() {
                         .join(' · ')}
                     </span>
                   </span>
-                  {episode.averageForks !== undefined && <ForkScore value={episode.averageForks} />}
+                  {episode.averageForks !== undefined && (
+                    <span className="flex shrink-0 flex-col items-end gap-0.5">
+                      <ForkScore value={episode.averageForks} />
+                      <ForkTines value={episode.averageForks} size={13} decorative />
+                    </span>
+                  )}
                   {episode.source === 'feed' && <Badge>New</Badge>}
                 </Link>
               </li>

@@ -5,9 +5,10 @@ import { z } from 'zod';
 import type { Chain } from '@doughboys-app/shared';
 import { chainsQueryOptions } from '@/api/queries';
 import { ChainLogo } from '@/components/ChainLogo';
-import { ForkMeter } from '@/components/ForkMeter';
 import { ForkScore } from '@/components/ForkScore';
+import { ForkTines } from '@/components/ForkTines';
 import { ListSkeleton } from '@/components/ListSkeleton';
+import { LatestEpisode } from '@/features/leaderboard/LatestEpisode';
 import { Input } from '@/components/ui/input';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { rankChains, visitsLabel } from '@/lib/leaderboard';
@@ -32,6 +33,12 @@ export const Route = createFileRoute('/')({
 type RankedChain = Chain & { rank: number };
 
 const MEDALS = ['🥇', '🥈', '🥉'];
+/** A soft gold, silver and bronze wash behind the top three. */
+const PODIUM_TINTS = [
+  'from-amber-100/80 dark:from-amber-400/15',
+  'from-slate-200/70 dark:from-slate-300/10',
+  'from-orange-200/60 dark:from-orange-400/12',
+];
 
 function Leaderboard() {
   const { api } = Route.useRouteContext();
@@ -71,6 +78,8 @@ function Leaderboard() {
             : 'Every chain the Doughboys have reviewed, by average fork rating.'}
         </p>
       </div>
+
+      {!searching && <LatestEpisode />}
 
       <div className="flex flex-wrap items-center gap-2">
         <ToggleGroup
@@ -165,16 +174,19 @@ function PodiumCard({ chain, sort }: { chain: RankedChain; sort: string }) {
     <Link
       to="/chains/$slug"
       params={{ slug: chain.slug }}
-      className="bg-card hover:bg-accent relative flex h-full flex-col items-center gap-1.5 rounded-xl border px-2 pt-4 pb-3 text-center transition-colors"
+      className={cn(
+        'bg-card relative flex h-full flex-col items-center gap-1.5 rounded-xl border bg-gradient-to-b to-transparent px-2 pt-4 pb-3 text-center transition hover:shadow-md motion-safe:hover:-translate-y-0.5',
+        PODIUM_TINTS[chain.rank - 1],
+      )}
     >
       <span className="absolute top-1.5 left-2 text-lg" aria-label={`Rank ${chain.rank}`}>
         {MEDALS[chain.rank - 1]}
       </span>
       <ChainLogo name={chain.name} domain={chain.domain} size={48} />
       <span className="line-clamp-2 text-sm leading-tight font-medium">{chain.name}</span>
-      <span className="mt-auto w-full space-y-1">
+      <span className="mt-auto flex w-full flex-col items-center gap-1">
         <ForkScore value={chain.averageForks} />
-        <ForkMeter value={chain.averageForks} />
+        <ForkTines value={chain.averageForks} size={16} decorative className="justify-center" />
         <VisitsBadge visits={chain.visits} emphasized={sort === 'visits'} />
         <FansScore chain={chain} />
       </span>
@@ -200,9 +212,9 @@ function ChainRow({ chain, sort }: { chain: RankedChain; sort: string }) {
           <FansScore chain={chain} />
         </span>
       </span>
-      <span className="flex w-20 shrink-0 flex-col items-end gap-1">
+      <span className="flex shrink-0 flex-col items-end gap-0.5">
         <ForkScore value={chain.averageForks} />
-        <ForkMeter value={chain.averageForks} />
+        <ForkTines value={chain.averageForks} size={14} decorative />
       </span>
     </Link>
   );

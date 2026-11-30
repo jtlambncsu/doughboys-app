@@ -5,6 +5,7 @@ import type { Episode } from '@doughboys-app/shared';
 import { chainQueryOptions, chainRatingsQueryOptions } from '@/api/queries';
 import { ChainLogo } from '@/components/ChainLogo';
 import { ForkScore } from '@/components/ForkScore';
+import { ForkTines } from '@/components/ForkTines';
 import { ListSkeleton } from '@/components/ListSkeleton';
 import { Badge } from '@/components/ui/badge';
 import { ScoreChart } from '@/features/chains/ScoreChart';
@@ -152,7 +153,7 @@ function VisitCard({
     <Link
       to="/episodes/$slug"
       params={{ slug: episode.slug }}
-      className="bg-card hover:bg-accent block rounded-xl border p-3 transition-colors"
+      className="bg-card hover:bg-accent block rounded-xl border p-3 transition hover:shadow-sm motion-safe:hover:-translate-y-0.5"
     >
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
@@ -165,7 +166,12 @@ function VisitCard({
           <p className="font-medium">{episode.title}</p>
           {change !== undefined && <Change value={change} />}
         </div>
-        <ForkScore value={episode.averageForks} />
+        <div className="flex shrink-0 flex-col items-end gap-0.5">
+          <ForkScore value={episode.averageForks} />
+          {episode.averageForks !== undefined && (
+            <ForkTines value={episode.averageForks} size={14} decorative />
+          )}
+        </div>
       </div>
       {episode.ratings.length > 0 && (
         <ul aria-label="Scores" className="mt-2 flex flex-wrap gap-1.5">

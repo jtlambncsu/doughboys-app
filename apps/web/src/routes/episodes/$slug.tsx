@@ -5,6 +5,7 @@ import { chainSlug } from '@doughboys-app/shared';
 import { episodeQueryOptions } from '@/api/queries';
 import { EpisodeExtras, Paragraphs } from '@/features/episodes/EpisodeDetails';
 import { ForkScore } from '@/components/ForkScore';
+import { ForkTines } from '@/components/ForkTines';
 import { ListSkeleton } from '@/components/ListSkeleton';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -49,8 +50,11 @@ function EpisodePage() {
           <p className="text-muted-foreground text-sm">With {episode.guests.join(', ')}</p>
         )}
         {episode.averageForks !== undefined && (
-          <p>
-            Overall: <ForkScore value={episode.averageForks} />
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span>
+              Overall: <ForkScore value={episode.averageForks} />
+            </span>
+            <ForkTines value={episode.averageForks} size={22} decorative animate />
           </p>
         )}
       </header>
@@ -63,12 +67,18 @@ function EpisodePage() {
         <section aria-label="Ratings" className="grid gap-3 sm:grid-cols-2">
           {episode.ratings.map((rating) => (
             <Card key={rating.person} className="gap-2 py-4">
-              <CardHeader className="flex flex-row items-baseline justify-between gap-2 px-4">
+              <CardHeader className="flex flex-row items-start justify-between gap-2 px-4">
                 <CardTitle className="text-base">{rating.person}</CardTitle>
                 {rating.forks === null ? (
                   <span className="text-muted-foreground text-sm">{rating.raw || 'No rating'}</span>
                 ) : (
-                  <ForkScore value={rating.forks} unit={rating.unit} />
+                  <span className="flex shrink-0 flex-col items-end gap-0.5">
+                    <ForkScore value={rating.forks} unit={rating.unit} />
+                    {/* Forks on the 0-5 scale; spoons and joke scores stay as numbers. */}
+                    {rating.unit === 'forks' && rating.forks >= 0 && rating.forks <= 5 && (
+                      <ForkTines value={rating.forks} size={14} decorative />
+                    )}
+                  </span>
                 )}
               </CardHeader>
               {rating.ordered.length > 0 && (

@@ -25,3 +25,7 @@ Spoonacular) cover large US chains.
 - Show the wiki's "Golden Plate Club" and "Platinum Plate Club" badges on chains.
 - A "near me" map of reviewed chains.
 - A checklist of every reviewed chain you've eaten at.
+- More fun without clutter (after the forks-everywhere and "Latest episode" pass):
+  a "Surprise me" button that opens a random chain; "On this day" (an episode released on
+  today's date in an earlier year); breaking leaderboard ties by number of visits; a preview
+  image per chain, so shared chain links show its score in forks.

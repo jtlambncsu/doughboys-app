@@ -1,5 +1,5 @@
 import { AUDIENCE_MIN_RATINGS, type AudienceScore } from '@doughboys-app/shared';
-import { ForkMeter } from '@/components/ForkMeter';
+import { ForkTines } from '@/components/ForkTines';
 
 function plural(n: number, word: string) {
   return `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -19,7 +19,7 @@ export function ScoreCompare({ critic, audience }: { critic?: number; audience?:
             <div className="font-heading text-2xl font-semibold tabular-nums">
               {critic} <span className="text-muted-foreground text-sm font-normal">forks</span>
             </div>
-            <ForkMeter value={critic} />
+            <ForkTines value={critic} size={24} decorative animate className="mt-1" />
           </>
         ) : (
           <div className="text-muted-foreground text-sm">Not rated</div>
@@ -35,7 +35,7 @@ export function ScoreCompare({ critic, audience }: { critic?: number; audience?:
               {audience.average}{' '}
               <span className="text-muted-foreground text-sm font-normal">forks</span>
             </div>
-            <ForkMeter value={audience.average} />
+            <ForkTines value={audience.average} size={24} decorative animate className="mt-1" />
             <div className="text-muted-foreground mt-1 text-xs">{plural(count, 'rating')}</div>
           </>
         ) : (
