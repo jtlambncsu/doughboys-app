@@ -7,7 +7,7 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --animate-tine: tine-fill 260ms ease-out both;
+  --animate-fork-fill: fork-fill 700ms ease-out both;
   --color-chart-score: var(--chart-score);
   --font-heading: 'Fraunces Variable', Georgia, serif;
   --font-sans: 'Geist Variable', sans-serif;
@@ -151,14 +151,9 @@
   --series-1: #3987e5;
 }
 
-/* A fork's tines filling in, one after another (ForkTines). */
-@keyframes tine-fill {
+/* A score's forks filling in from the left (ForkTines); ends at the element's own clip. */
+@keyframes fork-fill {
   from {
-    opacity: 0.2;
-    transform: scaleY(0.3);
-  }
-  to {
-    opacity: 1;
-    transform: none;
+    clip-path: inset(0 100% 0 0);
   }
 }
