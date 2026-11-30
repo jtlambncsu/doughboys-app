@@ -151,9 +151,12 @@
   --series-1: #3987e5;
 }
 
-/* A score's forks filling in from the left (ForkTines); ends at the element's own clip. */
+/* A score's forks revealed from the left (ForkTines). */
 @keyframes fork-fill {
   from {
     clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
   }
 }
