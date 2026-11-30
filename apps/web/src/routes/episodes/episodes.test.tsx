@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { seedEpisodes } from '@/test/fixtures';
+import { db } from '@/test/server';
 import { renderApp } from '@/test/renderApp';
 
 describe('episode list', () => {
@@ -9,11 +10,11 @@ describe('episode list', () => {
     seedEpisodes();
     renderApp('/episodes');
 
-    const list = await screen.findByRole('list', { name: 'Episodes' });
+    const list = await screen.findByRole('region', { name: 'Episode list' });
     expect(
       within(list)
         .getAllByRole('link')
-        .map((l) => l.querySelector('span span')?.textContent),
+        .map((l) => l.getAttribute('aria-label')),
     ).toEqual([
       'Chipotle 4 with Raina Huang',
       'IHOP with Alison Agosti',
@@ -22,10 +23,31 @@ describe('episode list', () => {
 
     await userEvent.click(screen.getByRole('tab', { name: 'Double' }));
     expect(
-      within(screen.getByRole('list', { name: 'Episodes' })).getByRole('link', {
+      within(screen.getByRole('region', { name: 'Episode list' })).getByRole('link', {
         name: /Mama Celeste/,
       }),
     ).toBeInTheDocument();
+  });
+
+  it('groups by month, leads with the restaurant and shows a themed month once', async () => {
+    seedEpisodes();
+    db.add({
+      slug: 'Drac 1',
+      title: 'Drac-Dough-Ber-Fang 🧛: JW Steakhouse with The Sloppy Boys',
+      releaseDate: '2030-10-29',
+    });
+    db.add({
+      slug: 'Drac 2',
+      title: 'Drac-Dough-Ber-Fang 🧛: STK with Stavros Halkias',
+      releaseDate: '2030-10-15',
+    });
+    renderApp('/episodes');
+
+    const october = await screen.findByRole('region', { name: 'October 2030' });
+    expect(within(october).getAllByText('Drac-Dough-Ber-Fang 🧛')).toHaveLength(1);
+    const first = within(october).getAllByRole('link')[0]!;
+    expect(first).toHaveTextContent('JW Steakhouse');
+    expect(first).toHaveTextContent('with The Sloppy Boys');
   });
 
   it('searches guests', async () => {
@@ -35,7 +57,7 @@ describe('episode list', () => {
     await userEvent.type(await screen.findByRole('searchbox'), 'sandy');
 
     expect(
-      within(screen.getByRole('list', { name: 'Episodes' })).getAllByRole('link'),
+      within(screen.getByRole('region', { name: 'Episode list' })).getAllByRole('link'),
     ).toHaveLength(1);
   });
 });

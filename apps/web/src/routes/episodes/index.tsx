@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { z } from 'zod';
-import { chainSlug } from '@doughboys-app/shared';
+import { chainSlug, type EpisodeSummary } from '@doughboys-app/shared';
 import { chainsQueryOptions, episodesQueryOptions } from '@/api/queries';
 import { ChainLogo } from '@/components/ChainLogo';
 import { ForkScore } from '@/components/ForkScore';
@@ -12,7 +12,8 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { episodeLabel, formatDate } from '@/lib/format';
+import { groupByMonth, splitTitle, type MonthGroup } from '@/lib/episodes';
+import { episodeLabel, formatDay, formatMonth } from '@/lib/format';
 import { matches } from '@/lib/search';
 
 const seriesFilter = z.enum(['all', 'main', 'double', 'other']);
@@ -83,41 +84,11 @@ function Episodes() {
         <p className="text-muted-foreground py-8 text-center">No episodes match.</p>
       ) : (
         <>
-          <ul className="divide-y rounded-lg border" aria-label="Episodes">
-            {shown.slice(0, limit).map((episode) => (
-              <li key={episode.slug}>
-                <Link
-                  to="/episodes/$slug"
-                  params={{ slug: episode.slug }}
-                  className="hover:bg-accent flex items-center gap-3 px-3 py-2.5"
-                >
-                  <ChainLogo
-                    name={episode.restaurant ?? episode.title}
-                    domain={episode.restaurant && domains.get(chainSlug(episode.restaurant))}
-                    size={32}
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{episode.title}</span>
-                    <span className="text-muted-foreground text-xs">
-                      {[
-                        episodeLabel(episode.number, episode.series),
-                        formatDate(episode.releaseDate),
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </span>
-                  </span>
-                  {episode.averageForks !== undefined && (
-                    <span className="flex shrink-0 flex-col items-end gap-0.5">
-                      <ForkScore value={episode.averageForks} />
-                      <ForkTines value={episode.averageForks} size={13} decorative />
-                    </span>
-                  )}
-                  {episode.source === 'feed' && <Badge>New</Badge>}
-                </Link>
-              </li>
+          <section aria-label="Episode list" className="space-y-5">
+            {groupByMonth(shown.slice(0, limit)).map((group) => (
+              <MonthSection key={group.key} group={group} domains={domains} />
             ))}
-          </ul>
+          </section>
           {shown.length > limit && (
             <Button variant="outline" className="w-full" onClick={() => setLimit(limit + PAGE)}>
               Show more ({shown.length - limit} left)
@@ -126,5 +97,79 @@ function Episodes() {
         </>
       )}
     </section>
+  );
+}
+
+/** One month of episodes, with that month's theme (if any) as its banner. */
+function MonthSection({
+  group,
+  domains,
+}: {
+  group: MonthGroup<EpisodeSummary>;
+  domains: Map<string, string | undefined>;
+}) {
+  const heading = group.key ? formatMonth(group.key) : 'Undated';
+  return (
+    <section aria-label={heading} className="space-y-2">
+      <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1 pt-1">
+        <h2 className="font-heading text-lg font-semibold">{heading}</h2>
+        {group.themes.map((theme) => (
+          <span
+            key={theme}
+            className="bg-primary/10 text-primary rounded-full px-2.5 py-0.5 text-xs font-medium"
+          >
+            {theme}
+          </span>
+        ))}
+      </header>
+      <ul className="bg-card divide-y rounded-xl border">
+        {group.episodes.map((episode) => (
+          <li key={episode.slug}>
+            <EpisodeRow episode={episode} domains={domains} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function EpisodeRow({
+  episode,
+  domains,
+}: {
+  episode: EpisodeSummary;
+  domains: Map<string, string | undefined>;
+}) {
+  const { name, guests } = splitTitle(episode.title);
+  const details = [
+    episodeLabel(episode.number, episode.series),
+    formatDay(episode.releaseDate),
+    guests && `with ${guests}`,
+  ].filter(Boolean);
+  return (
+    <Link
+      to="/episodes/$slug"
+      params={{ slug: episode.slug }}
+      aria-label={episode.title}
+      className="hover:bg-accent flex items-center gap-3 px-3 py-3"
+    >
+      <ChainLogo
+        name={episode.restaurant ?? name}
+        domain={episode.restaurant && domains.get(chainSlug(episode.restaurant))}
+        size={40}
+      />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-medium">{name}</span>
+        <span className="text-muted-foreground block truncate text-xs">{details.join(' · ')}</span>
+      </span>
+      {episode.averageForks !== undefined ? (
+        <span className="flex shrink-0 flex-col items-end gap-0.5">
+          <ForkScore value={episode.averageForks} />
+          <ForkTines value={episode.averageForks} size={13} decorative />
+        </span>
+      ) : (
+        episode.source === 'feed' && <Badge>New</Badge>
+      )}
+    </Link>
   );
 }

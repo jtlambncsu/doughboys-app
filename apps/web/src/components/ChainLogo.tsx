@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { LOGO_TOKEN, logoUrl } from '@/lib/logos';
 import { cn } from '@/lib/utils';
 
@@ -21,7 +21,7 @@ function initials(name: string) {
 
 /**
  * The chain's logo from Logo.dev when we know its website, otherwise (or if the image fails)
- * a colored badge with its initials.
+ * a softly tinted tile with its initials.
  */
 export function ChainLogo({
   name,
@@ -53,17 +53,24 @@ export function ChainLogo({
     );
   }
 
-  const hue = hueFor(name);
+  // A soft tile tinted with the chain's hue, so missing logos sit quietly next to real ones.
   return (
     <span
       aria-hidden
-      className={cn(box, 'flex items-center justify-center font-semibold text-white')}
-      style={{
-        width: size,
-        height: size,
-        fontSize: size * 0.38,
-        background: `linear-gradient(135deg, hsl(${hue} 65% 52%), hsl(${(hue + 40) % 360} 70% 40%))`,
-      }}
+      className={cn(
+        box,
+        'font-heading flex items-center justify-center font-semibold',
+        'bg-[hsl(var(--hue)_45%_90%)] text-[hsl(var(--hue)_40%_32%)]',
+        'dark:bg-[hsl(var(--hue)_25%_20%)] dark:text-[hsl(var(--hue)_55%_75%)]',
+      )}
+      style={
+        {
+          width: size,
+          height: size,
+          fontSize: size * 0.38,
+          '--hue': hueFor(name),
+        } as CSSProperties
+      }
     >
       {initials(name)}
     </span>
