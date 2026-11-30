@@ -1,0 +1,6 @@
+# Pinned so every image build is the same. See README.md before upgrading.
+faster-whisper==1.2.1
+ctranslate2==4.9.1
+# PyAV 16+ dropped an option faster-whisper 1.2.1 still passes when opening audio.
+av==15.1.0
+boto3==1.44.15

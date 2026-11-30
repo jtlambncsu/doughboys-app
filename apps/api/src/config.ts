@@ -6,6 +6,7 @@ import { apiKeyFromSsm, ClaudeChainClassifier } from './chains/claude.js';
 import { DynamoChainStore } from './chains/dynamo.js';
 import { InMemoryChainStore } from './chains/memory.js';
 import type { ChainClassifier, ChainStore } from './chains/types.js';
+import { DynamoEarlyStore } from './early/dynamo.js';
 import { CognitoAccountDirectory } from './fans/cognito.js';
 import { DynamoProfileStore, DynamoRatingStore, DynamoReportStore } from './fans/dynamo.js';
 import { SnsReportNotifier } from './fans/sns.js';
@@ -76,6 +77,9 @@ export function depsFromEnv(env: NodeJS.ProcessEnv = process.env): AppDeps {
     accounts: env.USER_POOL_ID
       ? new CognitoAccountDirectory(env.USER_POOL_ID)
       : new FakeAccountDirectory(),
+    // Early scores are read every day, but only shown once switched on (ADR 0016).
+    ...(env.EARLY_TABLE &&
+      env.EARLY_SCORES_PUBLIC === 'true' && { earlyScores: new DynamoEarlyStore(env.EARLY_TABLE) }),
     allowedOrigins: env.ALLOWED_ORIGINS
       ? env.ALLOWED_ORIGINS.split(',').map((origin) => origin.trim())
       : undefined,

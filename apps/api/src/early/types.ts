@@ -1,0 +1,73 @@
+import { z } from 'zod';
+import type { EarlyRating } from '@doughboys-app/shared';
+
+/**
+ * Early scores (ADR 0016): an episode's audio is transcribed by Whisper on a Fargate Spot
+ * task, then Claude reads the transcript for each person's fork score.
+ */
+export type EarlyStatus = 'queued' | 'transcribing' | 'done' | 'no_scores';
+
+/** One episode's progress and result. */
+export interface EarlyRecord {
+  slug: string;
+  status: EarlyStatus;
+  /** Transcription starts so far (a Spot task can be interrupted; we retry a few times). */
+  attempts: number;
+  /** When it was queued, or when the latest transcription started (ISO). */
+  startedAt: string;
+  /** Length of the audio, counted against the monthly cap. */
+  audioMinutes: number;
+  /** The MP3 to transcribe (from the podcast feed). */
+  audioUrl?: string;
+  ratings?: EarlyRating[];
+  /** When Claude read the transcript (ISO). */
+  readAt?: string;
+  /** For test runs on episodes the wiki already covers: how the scores compared. */
+  check?: string;
+}
+
+export interface EarlyStore {
+  get(slug: string): Promise<EarlyRecord | undefined>;
+  /** Every episode's record. */
+  all(): Promise<EarlyRecord[]>;
+  put(record: EarlyRecord): Promise<void>;
+  /**
+   * Adds `minutes` to the month's audio total, unless that would pass `cap`. Atomic, so two
+   * runs can't both squeeze under the cap. False when the cap would be passed.
+   */
+  claimMinutes(month: string, minutes: number, cap: number): Promise<boolean>;
+  /** Gives minutes back, when a claimed transcription couldn't start. */
+  releaseMinutes(month: string, minutes: number): Promise<void>;
+}
+
+/** Starts transcribing an episode (an ECS task in AWS). */
+export interface TranscriptionRunner {
+  start(job: { slug: string; audioUrl: string; outputKey: string }): Promise<void>;
+}
+
+/** What the transcriber container writes to S3. */
+export const transcriptSchema = z.object({
+  slug: z.string(),
+  model: z.string(),
+  /** Seconds. */
+  duration: z.number(),
+  segments: z.array(z.object({ start: z.number(), end: z.number(), text: z.string() })),
+});
+export type Transcript = z.infer<typeof transcriptSchema>;
+
+export interface TranscriptSource {
+  get(key: string): Promise<Transcript>;
+}
+
+/** Reads each person's verdict from a transcript (Claude in AWS, a fake in tests). */
+export interface ScoreReader {
+  read(
+    transcript: Transcript,
+    context: { title: string; guests: string[] },
+  ): Promise<EarlyRating[]>;
+}
+
+/** Emails the owner (the alerts SNS topic in AWS). */
+export interface Alerts {
+  send(subject: string, message: string): Promise<void>;
+}

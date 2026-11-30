@@ -244,3 +244,25 @@ Steak 'n Shake.
 **Fix:** Prefer the row whose place the episode is named after (after any theme, ignoring visit
 numbers), then a rated row, then the first. Plain mistakes go in `wiki/overrides.ts` with a note.
 Compared against the real list page: 23 of 729 episodes changed, each checked by hand.
+
+## Whisper failed on every file after a routine install
+
+**Symptom:** faster-whisper crashed opening any MP3:
+`TypeError: open() got an unexpected keyword argument 'metadata_errors'`.
+
+**Cause:** faster-whisper 1.2.1 passes an option to PyAV (its audio decoder) that PyAV 16
+removed, and `pip install faster-whisper` pulled the newest PyAV (19).
+
+**Fix:** pin `av==15.1.0` (and everything else) in `transcriber/requirements.txt`, with a note.
+Lesson: an unpinned transitive dependency can break a working library overnight; pin images.
+
+## Hugging Face downloads hung behind a strict network
+
+**Symptom:** downloading the Whisper model stalled at 2.6 MB, then failed with a "CAS Client
+Error".
+
+**Cause:** Hugging Face now serves large files through its Xet storage, which talks to extra
+hosts (`cas-server.xethub.hf.co`, …) that the sandbox's network allowlist didn't include.
+
+**Fix:** `HF_HUB_DISABLE_XET=1` uses plain HTTPS downloads from one CDN host. The Dockerfile
+sets it too, and bakes the model into the image so tasks never download it at run time.

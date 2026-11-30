@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Episode } from '@doughboys-app/shared';
 import { createApp } from './app.js';
 import { InMemoryChainStore } from './chains/memory.js';
+import { MemoryEarlyStore } from './early/memory.js';
 import { InMemoryEpisodeStore } from './stores/memory.js';
 
 const episode = (overrides: Partial<Episode> & { slug: string }): Episode => ({
@@ -93,5 +94,68 @@ describe('API', () => {
     await request(app)
       .get(`/api/chains/${encodeURIComponent('Taco Bell')}`)
       .expect(404);
+  });
+});
+
+describe('early scores', () => {
+  const tmnt = episode({
+    slug: 'TMNT Pizzeria with Podcast: The Ride',
+    restaurant: 'TMNT Pizza',
+    releaseDate: '2026-11-19',
+    source: 'feed',
+  });
+  const early = new MemoryEarlyStore();
+  const record = {
+    status: 'done' as const,
+    attempts: 1,
+    startedAt: '2026-11-19T16:00:00Z',
+    audioMinutes: 150,
+    readAt: '2026-11-19T17:30:00Z',
+  };
+  void early.put({
+    ...record,
+    slug: tmnt.slug,
+    ratings: [
+      { person: 'Nick Wiger', forks: 3.25, unit: 'forks', ordered: ['Pizza'] },
+      { person: 'Mike Mitchell', forks: 4, unit: 'forks', ordered: [] },
+    ],
+  });
+  // The wiki already has this one's scores, so its early scores stay hidden.
+  void early.put({
+    ...record,
+    slug: 'IHOP with Alison Agosti',
+    ratings: [{ person: 'Nick Wiger', forks: 1, unit: 'forks', ordered: [] }],
+  });
+  const withEpisodes = () => new InMemoryEpisodeStore([...store.all(), tmnt]);
+
+  it('fills in for episodes the wiki has not scored', async () => {
+    const app = createApp({ store: withEpisodes(), earlyScores: early, cacheMs: 0 });
+
+    const one = await request(app).get(`/api/episodes/${encodeURIComponent(tmnt.slug)}`);
+    expect(one.body).toMatchObject({
+      earlyForks: 3.63,
+      early: { averageForks: 3.63, readAt: '2026-11-19T17:30:00Z' },
+    });
+    expect(one.body.early.ratings).toHaveLength(2);
+
+    const list = await request(app).get('/api/episodes');
+    const bySlug = new Map(list.body.map((e: Episode) => [e.slug, e]));
+    expect(bySlug.get(tmnt.slug)).toMatchObject({ earlyForks: 3.63 });
+    expect(bySlug.get(tmnt.slug)).not.toHaveProperty('early');
+    expect(bySlug.get('IHOP with Alison Agosti')).not.toHaveProperty('earlyForks');
+  });
+
+  it('never replaces the wiki, or counts toward the leaderboard', async () => {
+    const app = createApp({ store: withEpisodes(), earlyScores: early, cacheMs: 0 });
+    const ihop = await request(app).get('/api/episodes/IHOP%20with%20Alison%20Agosti');
+    expect(ihop.body).not.toHaveProperty('early');
+    const chains = await request(app).get('/api/chains');
+    expect(chains.body.find((c: { name: string }) => c.name === 'TMNT Pizza')).toBeUndefined();
+  });
+
+  it('is off without the early-scores store', async () => {
+    const app = createApp({ store: withEpisodes(), cacheMs: 0 });
+    const one = await request(app).get(`/api/episodes/${encodeURIComponent(tmnt.slug)}`);
+    expect(one.body).not.toHaveProperty('early');
   });
 });

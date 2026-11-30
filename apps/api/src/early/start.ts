@@ -1,0 +1,151 @@
+import { chainSlug } from '@doughboys-app/shared';
+import type { FeedSource } from '../feed/feed.js';
+import type { EpisodeStore } from '../stores/types.js';
+import type { Alerts, EarlyRecord, EarlyStore, TranscriptionRunner } from './types.js';
+
+/** Only recent episodes are picked up on their own; older ones need an explicit test run. */
+const RECENT_DAYS = 21;
+/** A transcription still "running" after this long is assumed lost (e.g. a Spot interruption). */
+const STALE_MS = 6 * 60 * 60 * 1000;
+const MAX_ATTEMPTS = 3;
+/** Assumed length when the feed doesn't say: the long end of a real episode. */
+const DEFAULT_MINUTES = 200;
+
+export interface StartDeps {
+  episodes: EpisodeStore;
+  feed: FeedSource;
+  early: EarlyStore;
+  runner: TranscriptionRunner;
+  alerts: Alerts;
+}
+
+export interface StartOptions {
+  /** Audio minutes allowed per calendar month (UTC), across all runs. */
+  capMinutes: number;
+  /** Transcriptions running at once. One fits any account's Fargate allowance. */
+  maxRunning?: number;
+  /** Test runs: queue these episode numbers, even if the wiki already has their scores. */
+  numbers?: string[];
+  /** With `numbers`: queue them again even if already done. */
+  force?: boolean;
+  now?: Date;
+}
+
+export interface StartResult {
+  queued: string[];
+  started: string[];
+  skipped: { slug: string; reason: string }[];
+}
+
+const isFresh = (record: EarlyRecord, now: Date) =>
+  now.getTime() - Date.parse(record.startedAt) < STALE_MS;
+
+/**
+ * Runs hourly (ADR 0016). First it queues episodes that need early scores: new main-show
+ * episodes the wiki hasn't scored, released in the last few weeks, plus any test-run numbers.
+ * Then it starts queued ones while fewer than `maxRunning` are transcribing. Each start first
+ * claims the episode's audio minutes against the monthly cap, so the bill has a hard ceiling;
+ * hitting it emails the owner.
+ */
+export async function startTranscriptions(
+  deps: StartDeps,
+  { capMinutes, maxRunning = 1, numbers, force = false, now = new Date() }: StartOptions,
+): Promise<StartResult> {
+  const result: StartResult = { queued: [], started: [], skipped: [] };
+  const skip = (slug: string, reason: string) => result.skipped.push({ slug, reason });
+
+  // --- Queue what needs doing. ---
+  const feed = new Map((await deps.feed.episodes()).map((item) => [item.number, item]));
+  const recentSince = new Date(now.getTime() - RECENT_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const wanted = (await deps.episodes.listEpisodes()).filter((episode) =>
+    numbers
+      ? episode.series === 'main' && numbers.includes(episode.number ?? '')
+      : episode.series === 'main' &&
+        episode.averageForks === undefined &&
+        (episode.releaseDate ?? '') >= recentSince,
+  );
+  const records = new Map((await deps.early.all()).map((r) => [r.slug, r]));
+  for (const episode of wanted) {
+    const existing = records.get(episode.slug);
+    if (existing && !(numbers && force && existing.status !== 'transcribing')) continue;
+    const item = feed.get(episode.number ?? '');
+    if (!item?.audioUrl) {
+      skip(episode.slug, 'no audio in the feed');
+      continue;
+    }
+    const record: EarlyRecord = {
+      slug: episode.slug,
+      status: 'queued',
+      attempts: 0,
+      startedAt: now.toISOString(),
+      audioMinutes: Math.ceil((item.durationSeconds ?? DEFAULT_MINUTES * 60) / 60),
+      audioUrl: item.audioUrl,
+    };
+    await deps.early.put(record);
+    records.set(record.slug, record);
+    result.queued.push(record.slug);
+  }
+
+  // --- Start queued ones (and retry lost ones) while there's room. ---
+  const all = [...records.values()];
+  let running = all.filter((r) => r.status === 'transcribing' && isFresh(r, now)).length;
+  const ready = all
+    .filter(
+      (r) =>
+        r.status === 'queued' ||
+        (r.status === 'transcribing' && !isFresh(r, now) && r.attempts < MAX_ATTEMPTS),
+    )
+    .sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+  const month = now.toISOString().slice(0, 7);
+  const capped: string[] = [];
+
+  for (const record of ready) {
+    if (running >= maxRunning) break;
+    if (!record.audioUrl) {
+      skip(record.slug, 'no audio url');
+      continue;
+    }
+    if (!(await deps.early.claimMinutes(month, record.audioMinutes, capMinutes))) {
+      capped.push(record.slug);
+      continue;
+    }
+    try {
+      await deps.runner.start({
+        slug: record.slug,
+        audioUrl: record.audioUrl,
+        outputKey: `transcripts/${chainSlug(record.slug)}.json`,
+      });
+    } catch (error) {
+      // Couldn't start (e.g. no Spot capacity right now): give the minutes back, try later.
+      await deps.early.releaseMinutes(month, record.audioMinutes);
+      skip(record.slug, `couldn't start: ${(error as Error).message}`);
+      continue;
+    }
+    await deps.early.put({
+      ...record,
+      status: 'transcribing',
+      attempts: record.attempts + 1,
+      startedAt: now.toISOString(),
+    });
+    running += 1;
+    result.started.push(record.slug);
+  }
+
+  if (capped.length) {
+    for (const slug of capped) skip(slug, 'monthly cap reached');
+    // Email once a day at most: only from the run in the 16:00 UTC hour.
+    if (now.getUTCHours() === 16) {
+      await deps.alerts.send(
+        'Doughboys App: early scores paused for the month',
+        [
+          `This month's audio cap (${Math.round(capMinutes / 60)} hours) was reached, so these`,
+          'episodes are waiting. They start next month if still unscored, or raise',
+          'EARLY_AUDIO_CAP_HOURS (see docs/DEPLOYMENT.md).',
+          '',
+          ...capped.map((slug) => `- ${slug}`),
+        ].join('\n'),
+      );
+    }
+  }
+  return result;
+}

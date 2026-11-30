@@ -49,6 +49,9 @@ export interface OpsProps {
  * job, a CloudWatch dashboard, and email alerts for sign-up spikes, errors and spending.
  */
 export class Ops extends Construct {
+  /** Emails the owner. Only exists when an alert email is configured. */
+  readonly alertsTopic?: Topic;
+
   constructor(scope: Construct, id: string, props: OpsProps) {
     super(scope, id);
     const stack = Stack.of(this);
@@ -211,6 +214,7 @@ export class Ops extends Construct {
 
     // --- Email alerts (only when an alert email is configured) ---
     const topic = new Topic(this, 'Alerts', { displayName: 'Doughboys App alerts' });
+    this.alertsTopic = topic;
     // A fixed construct ID: `topic.addSubscription(new EmailSubscription(email))` names the
     // resource after the address, which then shows in the (public) deploy logs.
     new Subscription(this, 'AlertEmail', {

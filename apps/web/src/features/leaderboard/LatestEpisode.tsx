@@ -19,6 +19,9 @@ export function LatestEpisode() {
   const { data: chains } = useQuery(chainsQueryOptions(api));
   const episode = episodes && latestEpisode(episodes);
   if (!episode) return null;
+  // The wiki's score, or an early one read from the audio until the wiki has it (ADR 0016).
+  const score = episode.averageForks ?? episode.earlyForks;
+  const early = episode.averageForks === undefined && episode.earlyForks !== undefined;
   const chain = episode.restaurant
     ? chains?.find((c) => c.slug === chainSlug(episode.restaurant!))
     : undefined;
@@ -42,10 +45,11 @@ export function LatestEpisode() {
           Latest episode · {formatDate(episode.releaseDate)}
         </span>
         <span className="block truncate font-medium">{episode.title}</span>
-        {episode.averageForks !== undefined ? (
+        {score !== undefined ? (
           <span className="flex items-center gap-2">
-            <ForkTines value={episode.averageForks} size={14} decorative />
-            <ForkScore value={episode.averageForks} className="[&>span:first-child]:text-base" />
+            <ForkTines value={score} size={14} decorative />
+            <ForkScore value={score} className="[&>span:first-child]:text-base" />
+            {early && <span className="text-muted-foreground text-xs">early, from the audio</span>}
           </span>
         ) : (
           <span className="text-muted-foreground text-xs">Fork scores coming soon</span>

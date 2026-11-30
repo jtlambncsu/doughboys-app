@@ -14,17 +14,39 @@ export function episodesRouter(store: EpisodeStore, catalog: Catalog) {
   const list = catalog.episodes;
   const chainInfo = catalog.chainInfo;
 
+  // Early scores (ADR 0016) fill in only while the wiki has no scores for an episode, and
+  // never count toward the leaderboard.
   router.get('/episodes', async (_req, res) => {
-    res.json(await list());
+    const [episodes, early] = await Promise.all([list(), catalog.early()]);
+    res.json(
+      episodes.map((episode) => {
+        const forks = early.get(episode.slug)?.averageForks;
+        return episode.averageForks === undefined && forks !== undefined
+          ? { ...episode, earlyForks: forks }
+          : episode;
+      }),
+    );
   });
 
   router.get('/episodes/:slug', async (req, res) => {
-    const episode = await store.getEpisode(req.params.slug);
+    const [episode, early] = await Promise.all([
+      store.getEpisode(req.params.slug),
+      catalog.early(),
+    ]);
     if (!episode) {
       res.status(404).json({ error: 'Episode not found' });
       return;
     }
-    res.json(episode);
+    const scores = episode.ratings.length === 0 ? early.get(episode.slug) : undefined;
+    res.json(
+      scores
+        ? {
+            ...episode,
+            early: scores,
+            ...(scores.averageForks !== undefined && { earlyForks: scores.averageForks }),
+          }
+        : episode,
+    );
   });
 
   router.get('/chains', async (_req, res) => {

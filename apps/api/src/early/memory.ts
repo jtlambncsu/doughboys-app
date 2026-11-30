@@ -1,0 +1,49 @@
+import type { Alerts, EarlyRecord, EarlyStore, TranscriptionRunner } from './types.js';
+
+export class MemoryEarlyStore implements EarlyStore {
+  readonly records = new Map<string, EarlyRecord>();
+  readonly usage = new Map<string, number>();
+
+  async get(slug: string) {
+    return this.records.get(slug);
+  }
+
+  async all() {
+    return [...this.records.values()];
+  }
+
+  async put(record: EarlyRecord) {
+    this.records.set(record.slug, record);
+  }
+
+  async claimMinutes(month: string, minutes: number, cap: number) {
+    const used = this.usage.get(month) ?? 0;
+    if (used + minutes > cap) return false;
+    this.usage.set(month, used + minutes);
+    return true;
+  }
+
+  async releaseMinutes(month: string, minutes: number) {
+    this.usage.set(month, (this.usage.get(month) ?? 0) - minutes);
+  }
+}
+
+export class FakeRunner implements TranscriptionRunner {
+  readonly jobs: Parameters<TranscriptionRunner['start']>[0][] = [];
+  /** Set to make the next start fail (e.g. ECS out of capacity). */
+  failNext = false;
+  async start(job: Parameters<TranscriptionRunner['start']>[0]) {
+    if (this.failNext) {
+      this.failNext = false;
+      throw new Error('ECS said no');
+    }
+    this.jobs.push(job);
+  }
+}
+
+export class FakeAlerts implements Alerts {
+  readonly sent: { subject: string; message: string }[] = [];
+  async send(subject: string, message: string) {
+    this.sent.push({ subject, message });
+  }
+}

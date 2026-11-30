@@ -1,10 +1,13 @@
 import {
+  averageForks,
   audienceScore,
   episodesByChain,
   type AudienceScore,
   type ChainInfo,
+  type EarlyScores,
   type EpisodeSummary,
 } from '@doughboys-app/shared';
+import type { EarlyStore } from './early/types.js';
 import { withOverrides } from './chains/overrides.js';
 import type { ChainStore } from './chains/types.js';
 import type { RatingStore } from './fans/types.js';
@@ -33,6 +36,7 @@ export function createCatalog(
   chainStore: ChainStore,
   ratingStore: RatingStore,
   cacheMs: number,
+  earlyStore?: EarlyStore,
 ) {
   // Episode data changes about once a day; fans' ratings change any time, so they're kept
   // briefly and cleared on every rating change in this container.
@@ -52,10 +56,31 @@ export function createCatalog(
     Math.min(cacheMs, 60_000),
   );
 
+  // Early scores read from the audio, by episode slug. Empty unless switched on.
+  const early = cached(async (): Promise<Map<string, EarlyScores>> => {
+    const records = earlyStore ? await earlyStore.all() : [];
+    return new Map(
+      records
+        .filter((r) => r.status === 'done' && r.ratings?.length && r.readAt)
+        .map((r) => {
+          const average = averageForks(r.ratings!);
+          return [
+            r.slug,
+            {
+              ratings: r.ratings!,
+              readAt: r.readAt!,
+              ...(average !== undefined && { averageForks: average }),
+            },
+          ];
+        }),
+    );
+  }, cacheMs);
+
   return {
     episodes,
     chainInfo,
     audience,
+    early,
     /** The episodes that featured a chain, or undefined for an unknown slug. */
     async visits(slug: string) {
       return episodesByChain(await episodes()).get(slug);

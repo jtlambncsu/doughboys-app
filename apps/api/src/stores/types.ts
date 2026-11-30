@@ -15,6 +15,7 @@ export interface EpisodeStore {
 export function toSummary({
   ratings: _ratings,
   details: _details,
+  early: _early,
   ...summary
 }: Episode): EpisodeSummary {
   return summary;

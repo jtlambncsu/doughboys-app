@@ -169,3 +169,50 @@ describe('new episodes from the podcast feed', () => {
     expect(screen.queryByRole('link', { name: /Read more/ })).not.toBeInTheDocument();
   });
 });
+
+describe('early scores', () => {
+  const tmnt = {
+    slug: 'TMNT Pizzeria with Podcast: The Ride',
+    title: 'TMNT Pizzeria with Podcast: The Ride',
+    number: '570',
+    restaurant: 'TMNT Pizza',
+    releaseDate: '2030-11-19',
+    source: 'feed' as const,
+    earlyForks: 3.63,
+    early: {
+      averageForks: 3.63,
+      readAt: '2030-11-19T17:30:00Z',
+      ratings: [
+        {
+          person: 'Nick Wiger',
+          forks: 3.25,
+          unit: 'forks' as const,
+          ordered: ['Pizza'],
+          at: '1:42:10',
+        },
+        { person: 'Mike Mitchell', forks: 4, unit: 'forks' as const, ordered: [] },
+      ],
+    },
+  };
+
+  it('shows them on the episode, labelled as read from the audio', async () => {
+    db.add(tmnt);
+    renderApp(`/episodes/${encodeURIComponent(tmnt.slug)}`);
+
+    const section = await screen.findByRole('region', { name: 'Early scores' });
+    expect(section).toHaveTextContent('Picked out of the episode’s audio automatically');
+    expect(section).toHaveTextContent('3.63');
+    const scores = within(section).getByRole('group', { name: 'Early scores' });
+    expect(within(scores).getByText('Nick Wiger').closest('[data-slot=card]')).toHaveTextContent(
+      'Nick Wiger3.25 forksPizzaSaid at 1:42:10',
+    );
+  });
+
+  it('marks them as early in the list', async () => {
+    db.add(tmnt);
+    renderApp('/episodes');
+    const row = await screen.findByRole('link', { name: tmnt.title });
+    expect(row).toHaveTextContent('3.63');
+    expect(row).toHaveTextContent('early');
+  });
+});

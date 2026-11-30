@@ -23,7 +23,7 @@ describe('ApiStack', () => {
     });
   });
 
-  it('gives only the import job the Anthropic key', () => {
+  it('gives the Anthropic key to the jobs that call Claude, never to the API', () => {
     const importPolicies = JSON.stringify(
       template.findResources('AWS::IAM::Policy', {
         Properties: { Roles: [{ Ref: Match.stringLikeRegexp('ImportFunction') }] },
@@ -275,6 +275,125 @@ describe('guardrails (ADR 0013)', () => {
     withoutAlerts.hasResourceProperties('AWS::Cognito::UserPool', {
       LambdaConfig: { PreSignUp: Match.anyValue() },
     });
+  });
+});
+
+describe('early scores from audio (ADR 0016)', () => {
+  const build = (props: Partial<ConstructorParameters<typeof ApiStack>[2]> = {}) =>
+    Template.fromStack(
+      new ApiStack(new App(), 'Test', { allowedOrigins: ['https://forks.example'], ...props }),
+    );
+  const template = build({ alertEmail: 'owner@example.com' });
+  const switchedOn = build({ earlyScoresPublic: true, earlyAudioCapHours: 20 });
+
+  it('never creates a NAT gateway (they cost ~$32 a month just to exist)', () => {
+    template.resourceCountIs('AWS::EC2::NatGateway', 0);
+    template.resourceCountIs('AWS::EC2::Subnet', 2);
+    template.allResourcesProperties('AWS::EC2::Subnet', { MapPublicIpOnLaunch: true });
+  });
+
+  it('runs the transcriber on Fargate Spot with 4 vCPUs and 8 GB', () => {
+    template.hasResourceProperties('AWS::ECS::ClusterCapacityProviderAssociations', {
+      CapacityProviders: Match.arrayWith(['FARGATE_SPOT']),
+    });
+    template.hasResourceProperties('AWS::ECS::TaskDefinition', {
+      Cpu: '4096',
+      Memory: '8192',
+      RequiresCompatibilities: ['FARGATE'],
+    });
+  });
+
+  it('lets nothing connect in to the transcriber', () => {
+    template.hasResourceProperties('AWS::EC2::SecurityGroup', {
+      GroupDescription: Match.stringLikeRegexp('outbound only'),
+      SecurityGroupIngress: Match.absent(),
+    });
+  });
+
+  it('keeps transcripts private and the scores table if the stack is deleted', () => {
+    template.hasResource('AWS::S3::Bucket', {
+      Properties: Match.objectLike({
+        PublicAccessBlockConfiguration: {
+          BlockPublicAcls: true,
+          BlockPublicPolicy: true,
+          IgnorePublicAcls: true,
+          RestrictPublicBuckets: true,
+        },
+      }),
+      DeletionPolicy: 'Retain',
+    });
+    template.hasResource('AWS::DynamoDB::GlobalTable', {
+      Properties: Match.objectLike({
+        KeySchema: [{ AttributeName: 'slug', KeyType: 'HASH' }],
+        TableName: Match.absent(),
+      }),
+      DeletionPolicy: 'Retain',
+    });
+  });
+
+  it('lets the starter run only the transcriber task, one at a time, with a monthly cap', () => {
+    const policies = JSON.stringify(
+      template.findResources('AWS::IAM::Policy', {
+        Properties: { Roles: [{ Ref: Match.stringLikeRegexp('EarlyScoresStartFunction') }] },
+      }),
+    );
+    expect(policies).toContain('ecs:RunTask');
+    expect(policies).toContain('ecs:cluster');
+    expect(policies).toContain('iam:PassRole');
+    expect(policies).not.toContain('ssm:');
+    template.hasResourceProperties('AWS::Lambda::Function', {
+      Environment: {
+        Variables: Match.objectLike({
+          EARLY_AUDIO_CAP_HOURS: '40',
+          EARLY_MAX_RUNNING: '1',
+          ECS_CONTAINER: 'Transcriber',
+        }),
+      },
+    });
+    template.hasResourceProperties('AWS::Events::Rule', {
+      ScheduleExpression: 'cron(17 * * * ? *)',
+    });
+  });
+
+  it('reads scores when a transcript lands, with the Anthropic key', () => {
+    template.hasResourceProperties('Custom::S3BucketNotifications', {
+      NotificationConfiguration: {
+        LambdaFunctionConfigurations: [
+          Match.objectLike({
+            Events: ['s3:ObjectCreated:*'],
+            Filter: {
+              Key: {
+                FilterRules: [
+                  { Name: 'suffix', Value: '.json' },
+                  { Name: 'prefix', Value: 'transcripts/' },
+                ],
+              },
+            },
+          }),
+        ],
+      },
+    });
+    const policies = JSON.stringify(
+      template.findResources('AWS::IAM::Policy', {
+        Properties: { Roles: [{ Ref: Match.stringLikeRegexp('EarlyScoresReadFunction') }] },
+      }),
+    );
+    expect(policies).toContain('ssm:GetParameter');
+  });
+
+  it('keeps early scores off the site until switched on', () => {
+    const apiEnv = (t: Template) =>
+      JSON.stringify(
+        t.findResources('AWS::Lambda::Function', {
+          Properties: {
+            Handler: 'index.handler',
+            Environment: { Variables: Match.objectLike({ USER_POOL_ID: Match.anyValue() }) },
+          },
+        }),
+      );
+    expect(apiEnv(template)).toContain('"EARLY_SCORES_PUBLIC":"false"');
+    expect(apiEnv(switchedOn)).toContain('"EARLY_SCORES_PUBLIC":"true"');
+    expect(JSON.stringify(switchedOn.toJSON())).toContain('"EARLY_AUDIO_CAP_HOURS":"20"');
   });
 });
 

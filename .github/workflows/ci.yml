@@ -56,3 +56,5 @@ jobs:
           ALERT_EMAIL: ${{ vars.ALERT_EMAIL }}
           MAX_SIGNUPS_PER_DAY: ${{ vars.MAX_SIGNUPS_PER_DAY }}
           MONTHLY_BUDGET_USD: ${{ vars.MONTHLY_BUDGET_USD }}
+          EARLY_SCORES_PUBLIC: ${{ vars.EARLY_SCORES_PUBLIC }}
+          EARLY_AUDIO_CAP_HOURS: ${{ vars.EARLY_AUDIO_CAP_HOURS }}

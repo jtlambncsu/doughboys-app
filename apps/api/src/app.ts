@@ -2,6 +2,7 @@ import express, { type ErrorRequestHandler } from 'express';
 import cors from 'cors';
 import { noUser, type ResolveUser } from './auth.js';
 import { createCatalog } from './catalog.js';
+import type { EarlyStore } from './early/types.js';
 import { InMemoryChainStore } from './chains/memory.js';
 import type { ChainStore } from './chains/types.js';
 import {
@@ -37,6 +38,11 @@ export interface AppDeps {
   resolveUser?: ResolveUser;
   /** Origins allowed to call the API from a browser. Omit to allow any origin. */
   allowedOrigins?: string[];
+  /**
+   * Early scores from episode audio (ADR 0016). Only given when they're switched on for the
+   * public (EARLY_SCORES_PUBLIC); without it, episodes are served as the wiki has them.
+   */
+  earlyScores?: EarlyStore;
   /** How long to reuse the episode list. Tests pass 0. */
   cacheMs?: number;
   clock?: () => Date;
@@ -52,6 +58,7 @@ export function createApp({
   notifier = new FakeReportNotifier(),
   resolveUser = noUser,
   allowedOrigins,
+  earlyScores,
   cacheMs = 5 * 60 * 1000,
   clock = () => new Date(),
 }: AppDeps = {}) {
@@ -65,7 +72,7 @@ export function createApp({
     res.json({ status: 'ok' });
   });
 
-  const catalog = createCatalog(store, chainStore, ratingStore, cacheMs);
+  const catalog = createCatalog(store, chainStore, ratingStore, cacheMs, earlyScores);
   app.use('/api', episodesRouter(store, catalog));
   app.use(
     '/api',

@@ -146,6 +146,41 @@ aws dynamodb delete-item --table-name "$TABLE" --key "$KEY"
 
 For repeat offenders, also disable the account in Cognito → Users (it can be re-enabled).
 
+### Early scores from audio (ADR 0016)
+
+New episodes are transcribed automatically (one at a time, hourly checks), and Claude reads
+the scores from the transcript. Each result is emailed to `ALERT_EMAIL`. Nothing shows on the
+site until you switch it on.
+
+**Test it on past episodes first.** This queues episodes the wiki already scored; each one
+emails a scorecard (people found, exact matches) as it finishes, about an hour apart:
+
+```bash
+FN=$(aws cloudformation describe-stacks --stack-name DoughboysApi --query "Stacks[0].Outputs[?starts_with(OutputKey,'EarlyScoresStartFunctionName')].OutputValue" --output text)
+aws lambda invoke --function-name "$FN" --cli-binary-format raw-in-base64-out --payload '{"numbers":["561","560","559","558","557","556","555","554","553","552","551","550"]}' /dev/stdout
+```
+
+**Switch it on** once the scorecards look good: add the GitHub variable
+`EARLY_SCORES_PUBLIC` = `true` and re-run the deploy. Set it to `false` to hide them again.
+
+| Variable                | Value                                                            |
+| ----------------------- | ---------------------------------------------------------------- |
+| `EARLY_SCORES_PUBLIC`   | `true` to show early scores on the site. Default off.            |
+| `EARLY_AUDIO_CAP_HOURS` | Optional. Most hours of audio transcribed per month, default 40. |
+
+**Costs:** a few cents of Fargate Spot per episode, plus about $0.20 of Claude. The monthly
+cap stops new transcriptions (and emails you) once it's reached.
+
+**Stop it entirely** (e.g. while away):
+
+```bash
+RULE=$(aws events list-rules --query "Rules[?contains(Name,'EarlyScoresHourly')].Name" --output text)
+aws events disable-rule --name "$RULE"   # enable-rule to turn it back on
+```
+
+**Logs:** CloudWatch → Log groups: `…EarlyScoresTranscriberLogs…` (the transcription task),
+`…EarlyScoresStartLogs…` and `…EarlyScoresReadLogs…` (the Lambdas).
+
 ### 6. Check the live API
 
 ```bash

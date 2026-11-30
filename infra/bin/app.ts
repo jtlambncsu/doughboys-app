@@ -31,6 +31,9 @@ new ApiStack(app, 'DoughboysApi', {
   alertEmail: optionalEmail(process.env.ALERT_EMAIL, 'ALERT_EMAIL'),
   maxSignupsPerDay: positiveInt(process.env.MAX_SIGNUPS_PER_DAY, 'MAX_SIGNUPS_PER_DAY'),
   monthlyBudgetUsd: positiveInt(process.env.MONTHLY_BUDGET_USD, 'MONTHLY_BUDGET_USD'),
+  // Early scores from audio (ADR 0016): shown only once EARLY_SCORES_PUBLIC is "true".
+  earlyScoresPublic: process.env.EARLY_SCORES_PUBLIC === 'true',
+  earlyAudioCapHours: positiveInt(process.env.EARLY_AUDIO_CAP_HOURS, 'EARLY_AUDIO_CAP_HOURS'),
 });
 
 /**

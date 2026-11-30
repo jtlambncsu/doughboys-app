@@ -7,6 +7,10 @@ Doughboys Wikia (MediaWiki API)      Official podcast feed (RSS)
 Import Lambda ── parse with wtf_wikipedia ──► DynamoDB (Episodes, keyed by slug)
                                                    ▲
 Browser ──► Vercel (React app) ──► API Gateway ──► API Lambda (Express, read-only)
+
+Early scores (ADR 0016), for new episodes the wiki hasn't scored yet:
+Start Lambda (hourly) ──► Fargate Spot task: MP3 → Whisper ──► S3 transcript
+                                     S3 event ──► Read Lambda: Claude → EarlyScores table ──► API
 ```
 
 ## Repo layout (npm workspaces)
@@ -16,7 +20,8 @@ Browser ──► Vercel (React app) ──► API Gateway ──► API Lambda 
 | `packages/shared` | Zod schemas (`Episode`, `Rating`, `Chain`), fork parsing, the leaderboard |
 | `apps/api`        | Express API, the wiki client/parser/importer, DynamoDB store              |
 | `apps/web`        | React app: leaderboard, episode list, episode page                        |
-| `infra`           | CDK: tables, two Lambdas, HTTP API, daily schedule, GitHub deploy role    |
+| `infra`           | CDK: tables, Lambdas, HTTP API, schedules, ECS task, GitHub deploy role   |
+| `transcriber`     | Python container: episode audio → transcript with Whisper (ADR 0016)      |
 
 ## Data flow
 

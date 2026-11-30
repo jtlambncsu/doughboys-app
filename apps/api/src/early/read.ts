@@ -1,0 +1,88 @@
+import { averageForks, tineLabel, type EarlyRating } from '@doughboys-app/shared';
+import type { EpisodeStore } from '../stores/types.js';
+import { compareScores } from './compare.js';
+import type { Alerts, EarlyStore, ScoreReader, TranscriptSource } from './types.js';
+
+export interface ReadDeps {
+  transcripts: TranscriptSource;
+  episodes: EpisodeStore;
+  early: EarlyStore;
+  reader: ScoreReader;
+  alerts: Alerts;
+  now?: () => Date;
+}
+
+/** "with Raina Huang" → ["Raina Huang"]; "with A, B and C" → three names. */
+export function guestsFromTitle(title: string): string[] {
+  const after = title.split(' with ').slice(1).join(' with ');
+  return after
+    .split(/,\s*(?:and\s+)?|\s+(?:and|&)\s+/)
+    .map((name) => name.replace(/\(.*?\)/g, '').trim())
+    .filter(Boolean);
+}
+
+const scoreText = (r: EarlyRating) =>
+  r.forks === null
+    ? 'no number'
+    : r.unit === 'spoons'
+      ? `${r.forks} spoons`
+      : `${r.forks} (${tineLabel(r.forks)})`;
+
+/**
+ * Runs when the transcriber saves a transcript: Claude reads the scores, they're stored, and
+ * the owner gets an email. For test runs on episodes the wiki already covers, the email
+ * compares the two instead.
+ */
+export async function readScores(deps: ReadDeps, key: string) {
+  const transcript = await deps.transcripts.get(key);
+  const episode = await deps.episodes.getEpisode(transcript.slug);
+  if (!episode) throw new Error(`No episode ${transcript.slug} for transcript ${key}`);
+
+  const guests = episode.guests.length ? episode.guests : guestsFromTitle(episode.title);
+  const ratings = await deps.reader.read(transcript, { title: episode.title, guests });
+  const existing = await deps.early.get(episode.slug);
+  const comparison = episode.ratings.length ? compareScores(episode.ratings, ratings) : undefined;
+
+  await deps.early.put({
+    slug: episode.slug,
+    attempts: existing?.attempts ?? 1,
+    startedAt: existing?.startedAt ?? new Date(0).toISOString(),
+    audioMinutes: existing?.audioMinutes ?? Math.ceil(transcript.duration / 60),
+    status: ratings.length ? 'done' : 'no_scores',
+    ratings,
+    readAt: (deps.now?.() ?? new Date()).toISOString(),
+    ...(comparison && {
+      check: `${comparison.found}/${comparison.total} found, ${comparison.exact} exact`,
+    }),
+  });
+
+  if (comparison) {
+    await deps.alerts.send(
+      `Doughboys App early scores test: ${comparison.exact}/${comparison.total} exact`,
+      [
+        `Test run on "${episode.title}", which the wiki already covers.`,
+        `${comparison.found} of ${comparison.total} people found, ${comparison.exact} scores exactly right.`,
+        '',
+        ...comparison.lines,
+        '',
+        `Transcribed with ${transcript.model}.`,
+      ].join('\n'),
+    );
+  } else {
+    const average = averageForks(ratings);
+    await deps.alerts.send(
+      `Doughboys App early scores: ${episode.title}`,
+      [
+        ratings.length
+          ? `Read from the audio of "${episode.title}"${average !== undefined ? ` (average ${average})` : ''}:`
+          : `No scores were found in "${episode.title}".`,
+        '',
+        ...ratings.map((r) => `- ${r.person}: ${scoreText(r)}${r.at ? ` at ${r.at}` : ''}`),
+        '',
+        'These show on the episode page (if early scores are switched on) until the wiki has',
+        'the real ones.',
+      ].join('\n'),
+    );
+  }
+  return { slug: episode.slug, ratings: ratings.length };
+}

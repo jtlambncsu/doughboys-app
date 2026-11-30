@@ -14,6 +14,19 @@ export interface FeedEpisode {
   synopsis?: string;
   /** "…before a review of Chipotle." → "Chipotle". */
   reviewOf?: string;
+  /** The episode's MP3, for reading early scores from the audio (ADR 0016). */
+  audioUrl?: string;
+  /** Length in seconds, from itunes:duration. */
+  durationSeconds?: number;
+}
+
+/** itunes:duration as seconds: "02:25:02", "45:10" or "8702". */
+export function durationSeconds(text: string): number | undefined {
+  if (!/^\d+(:\d+){0,2}$/.test(text.trim())) return undefined;
+  return text
+    .trim()
+    .split(':')
+    .reduce((total, part) => total * 60 + Number(part), 0);
 }
 
 /** Where the importer gets the feed. Tests pass a fake. */
@@ -48,7 +61,12 @@ function textOf(value: unknown): string {
 
 /** Reads the feed's XML. Only numbered main-show episodes; bonus and unlocked ones are skipped. */
 export function parseFeed(xml: string): FeedEpisode[] {
-  const parser = new XMLParser({ ignoreAttributes: true, processEntities: true });
+  // Attributes are kept for the enclosure's url; other elements read through textOf.
+  const parser = new XMLParser({
+    ignoreAttributes: false,
+    attributeNamePrefix: '@_',
+    processEntities: true,
+  });
   const rss = parser.parse(xml) as { rss?: { channel?: { item?: unknown } } };
   const rawItems = rss.rss?.channel?.item;
   const items = (Array.isArray(rawItems) ? rawItems : rawItems ? [rawItems] : []) as Record<
@@ -63,6 +81,10 @@ export function parseFeed(xml: string): FeedEpisode[] {
     if (Number.isNaN(date.getTime())) return [];
     const synopsis = descriptionText(textOf(item.description));
     const reviewOf = synopsis?.match(/before a review of (.+?)[.!]/i)?.[1]?.trim();
+    const enclosure = (Array.isArray(item.enclosure) ? item.enclosure[0] : item.enclosure) as
+      { '@_url'?: string } | undefined;
+    const audioUrl = enclosure?.['@_url'] ? decode(enclosure['@_url']) : undefined;
+    const seconds = durationSeconds(textOf(item['itunes:duration']));
     return [
       {
         number,
@@ -70,6 +92,8 @@ export function parseFeed(xml: string): FeedEpisode[] {
         releaseDate: date.toISOString().slice(0, 10),
         ...(synopsis && { synopsis }),
         ...(reviewOf && { reviewOf }),
+        ...(audioUrl && { audioUrl }),
+        ...(seconds !== undefined && { durationSeconds: seconds }),
       },
     ];
   });

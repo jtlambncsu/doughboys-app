@@ -3,12 +3,13 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { ArrowLeft, ExternalLink } from 'lucide-react';
 import { chainSlug } from '@doughboys-app/shared';
 import { episodeQueryOptions } from '@/api/queries';
+import { EarlyScores } from '@/features/episodes/EarlyScores';
 import { EpisodeExtras, Paragraphs } from '@/features/episodes/EpisodeDetails';
+import { RatingCard } from '@/features/episodes/RatingCard';
 import { ForkScore } from '@/components/ForkScore';
 import { ForkTines } from '@/components/ForkTines';
 import { ListSkeleton } from '@/components/ListSkeleton';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { episodeLabel, formatDate } from '@/lib/format';
 
 export const Route = createFileRoute('/episodes/$slug')({
@@ -66,33 +67,18 @@ function EpisodePage() {
       {episode.ratings.length > 0 ? (
         <section aria-label="Ratings" className="grid gap-3 sm:grid-cols-2">
           {episode.ratings.map((rating) => (
-            <Card key={rating.person} className="gap-2 py-4">
-              <CardHeader className="flex flex-row items-start justify-between gap-2 px-4">
-                <CardTitle className="text-base">{rating.person}</CardTitle>
-                {rating.forks === null ? (
-                  <span className="text-muted-foreground text-sm">{rating.raw || 'No rating'}</span>
-                ) : (
-                  <span className="flex shrink-0 flex-col items-end gap-0.5">
-                    <ForkScore value={rating.forks} unit={rating.unit} />
-                    {/* Forks on the 0-5 scale; spoons and joke scores stay as numbers. */}
-                    {rating.unit === 'forks' && rating.forks >= 0 && rating.forks <= 5 && (
-                      <ForkTines value={rating.forks} size={14} decorative />
-                    )}
-                  </span>
-                )}
-              </CardHeader>
-              {rating.ordered.length > 0 && (
-                <CardContent className="px-4">
-                  <ul className="text-muted-foreground list-disc space-y-0.5 pl-5 text-sm">
-                    {rating.ordered.map((item, i) => (
-                      <li key={i}>{item}</li>
-                    ))}
-                  </ul>
-                </CardContent>
-              )}
-            </Card>
+            <RatingCard
+              key={rating.person}
+              person={rating.person}
+              forks={rating.forks}
+              unit={rating.unit}
+              noScore={rating.raw}
+              ordered={rating.ordered}
+            />
           ))}
         </section>
+      ) : episode.early ? (
+        <EarlyScores early={episode.early} />
       ) : (
         <p className="text-muted-foreground">
           {episode.source === 'feed'

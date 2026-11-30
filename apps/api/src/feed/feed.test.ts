@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { descriptionText, episodeFromFeed, parseFeed } from './feed.js';
+import { descriptionText, durationSeconds, episodeFromFeed, parseFeed } from './feed.js';
 
 const xml = readFileSync(new URL('./fixtures/doughboys-feed.xml', import.meta.url), 'utf8');
 
@@ -22,6 +22,24 @@ describe('parseFeed', () => {
     );
     expect(chipotle.reviewOf).toBe('Chipotle');
     expect(episodes[0]!.reviewOf).toBe('TMNT Pizza');
+  });
+
+  it('keeps the audio link and length, for early scores', () => {
+    expect(episodes[0]).toMatchObject({
+      audioUrl: expect.stringMatching(/^https:\/\/s\.gum\.fm\/.+\.mp3\?rss_browser=/),
+      durationSeconds: 2 * 3600 + 53 * 60 + 14,
+    });
+  });
+});
+
+describe('durationSeconds', () => {
+  it.each([
+    ['02:25:02', 8702],
+    ['45:10', 2710],
+    ['8702', 8702],
+    ['soon', undefined],
+  ])('%s is %s', (text, seconds) => {
+    expect(durationSeconds(text)).toBe(seconds);
   });
 });
 

@@ -141,6 +141,9 @@ function EpisodeRow({
   domains: Map<string, string | undefined>;
 }) {
   const { name, guests } = splitTitle(episode.title);
+  // Until the wiki scores it, an early score from the audio may stand in (ADR 0016).
+  const score = episode.averageForks ?? episode.earlyForks;
+  const early = episode.averageForks === undefined && episode.earlyForks !== undefined;
   const details = [
     episodeLabel(episode.number, episode.series),
     formatDay(episode.releaseDate),
@@ -162,10 +165,11 @@ function EpisodeRow({
         <span className="block truncate font-medium">{name}</span>
         <span className="text-muted-foreground block truncate text-xs">{details.join(' · ')}</span>
       </span>
-      {episode.averageForks !== undefined ? (
+      {score !== undefined ? (
         <span className="flex shrink-0 flex-col items-end gap-0.5">
-          <ForkScore value={episode.averageForks} />
-          <ForkTines value={episode.averageForks} size={13} decorative />
+          <ForkScore value={score} />
+          <ForkTines value={score} size={13} decorative />
+          {early && <span className="text-muted-foreground text-[11px] leading-none">early</span>}
         </span>
       ) : (
         episode.source === 'feed' && <Badge>New</Badge>
