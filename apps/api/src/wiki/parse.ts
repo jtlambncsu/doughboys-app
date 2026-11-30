@@ -1,6 +1,7 @@
 import wtf from 'wtf_wikipedia';
 import {
   averageForks,
+  chainSlug,
   parseForks,
   seriesFor,
   type Episode,
@@ -8,6 +9,7 @@ import {
   type Quote,
   type Rating,
 } from '@doughboys-app/shared';
+import { EPISODE_RESTAURANTS } from './overrides.js';
 
 export const WIKI_BASE = 'https://doughboys.fandom.com/wiki/';
 
@@ -182,12 +184,34 @@ export interface RestaurantEntry {
 }
 
 /**
- * Reads the "Restaurants" list page into a map from episode page title to what it reviewed.
- * When an episode covers several places, the first one with a rating wins.
+ * Whether a restaurant is the one an episode is named after: "Willie Mae's Scotch House with
+ * Matt Selman" is about Willie Mae's, "IHOP 6: Sonic Menu" about IHOP, and themed titles
+ * ("Drac-Dough-Ber-Fang 🧛: STK with …") are read after the theme.
  */
-export function parseRestaurantsPage(wikitext: string): Map<string, RestaurantEntry> {
-  const byEpisode = new Map<string, RestaurantEntry>();
-  const rated = new Set<string>();
+export function isTitleRestaurant(episodeTitle: string, restaurant: string) {
+  const colon = episodeTitle.indexOf(': ');
+  const withAt = episodeTitle.indexOf(' with ');
+  const themed = colon > 0 && (withAt === -1 || colon < withAt);
+  const names = themed
+    ? [episodeTitle.slice(colon + 2), episodeTitle] // "IHOP 6: Sonic Menu" names IHOP first
+    : [episodeTitle];
+  const target = chainSlug(restaurant);
+  return names.some((name) => {
+    const slug = chainSlug(name.split(' with ')[0]!);
+    return slug === target || slug.startsWith(`${target}-`);
+  });
+}
+
+/**
+ * Reads the "Restaurants" list page into a map from episode page title to what it reviewed.
+ * When an episode covers several places, the one it's named after wins, then the first with
+ * a rating, then the first. Hand corrections (`overrides`) replace the list's answer.
+ */
+export function parseRestaurantsPage(
+  wikitext: string,
+  overrides: Record<string, string> = EPISODE_RESTAURANTS,
+): Map<string, RestaurantEntry> {
+  const byEpisode = new Map<string, RestaurantEntry & { priority: number }>();
   for (const table of wtf(wikitext).tables()) {
     for (const row of table.json() as Record<string, Cell & { links?: { page?: string }[] }>[]) {
       // Collapse odd spacing: some names use a non-breaking space, which nothing else
@@ -200,11 +224,16 @@ export function parseRestaurantsPage(wikitext: string): Map<string, RestaurantEn
       // them and keep our own average of the episode's in-range ratings.
       const parsed = parseForks(row.Rating?.text ?? '');
       const rating = parsed !== null && parsed >= 0 && parsed <= 5 ? parsed : undefined;
-      if (!byEpisode.has(key) || (rating !== undefined && !rated.has(key))) {
-        byEpisode.set(key, rating === undefined ? { restaurant } : { restaurant, rating });
-        if (rating !== undefined) rated.add(key);
+      const priority = isTitleRestaurant(key, restaurant) ? 2 : rating !== undefined ? 1 : 0;
+      if (priority > (byEpisode.get(key)?.priority ?? -1)) {
+        byEpisode.set(key, { restaurant, ...(rating !== undefined && { rating }), priority });
       }
     }
   }
-  return byEpisode;
+  for (const [page, restaurant] of Object.entries(overrides)) {
+    byEpisode.set(normalizeTitle(page), { restaurant, priority: 3 });
+  }
+  return new Map(
+    [...byEpisode].map(([key, { priority: _priority, ...entry }]) => [key, entry] as const),
+  );
 }

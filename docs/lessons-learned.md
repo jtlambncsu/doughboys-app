@@ -229,3 +229,18 @@ prefer over our own. For Zankou it averaged in joke scores ("6 pitchforks"). Our
 already skipped those; the list's didn't.
 
 **Fix:** List averages outside 0-5 are ignored, so our in-range average is used instead.
+
+## Episodes credited to the wrong restaurant
+
+**Symptom:** "Movita Juice Bar" showed under Domino's (with a 5-fork score), "Willie Mae's
+Scotch House" under Cletus' Chicken Shack, and "The Pie Hole" counted as a Taco Bell visit.
+
+**Cause:** The wiki's Restaurants list maps episodes to places, and an episode can have several
+rows (places mentioned, score revisions, side trips). We took the first row with a score. That
+picked a side mention or a revised score over the place the episode is about. The list also has
+plain mistakes: Movita's row says "Domino's", and Steak 'n Shake 5 lists eight places but not
+Steak 'n Shake.
+
+**Fix:** Prefer the row whose place the episode is named after (after any theme, ignoring visit
+numbers), then a rated row, then the first. Plain mistakes go in `wiki/overrides.ts` with a note.
+Compared against the real list page: 23 of 729 episodes changed, each checked by hand.

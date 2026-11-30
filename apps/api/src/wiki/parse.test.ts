@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { parseEpisodePage, parseRestaurantsPage, toIsoDate } from './parse.js';
+import { isTitleRestaurant, parseEpisodePage, parseRestaurantsPage, toIsoDate } from './parse.js';
 
 const fixture = (name: string) =>
   readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8');
@@ -98,6 +98,45 @@ describe('parseRestaurantsPage', () => {
     expect(parseRestaurantsPage(wikitext).get('Zankou Chicken with Jason Mantzoukas')).toEqual({
       restaurant: 'Zankou Chicken',
     });
+  });
+
+  it('prefers the place the episode is named after, then a rated one', () => {
+    const row = (restaurant: string, rating: string, episode: string) =>
+      `|-\n|${restaurant}\n|${rating}\n|July 18, 2024\n|[[${episode}|455]]\n|`;
+    const wikitext = [
+      '{|\n!Restaurant\n!Rating\n!Release Date\n!Episode\n!notes',
+      row("Cletus' Chicken Shack", '4.17', "Willie Mae's Scotch House with Matt Selman"),
+      row("Willie Mae's Scotch House", '5.00', "Willie Mae's Scotch House with Matt Selman"),
+      row('Sweetfin Poké', ' - ', 'Taco Bell vs Chipotle with Neil Campbell'),
+      row('Taco Bell', ' - ', 'Taco Bell vs Chipotle with Neil Campbell'),
+      row('Shake Shack', ' - ', 'Kills Draft with Someone'),
+      row('Popeyes', '3.50', 'Kills Draft with Someone'),
+      '|}',
+    ].join('\n');
+    const map = parseRestaurantsPage(wikitext, {});
+    expect(map.get("Willie Mae's Scotch House with Matt Selman")).toEqual({
+      restaurant: "Willie Mae's Scotch House",
+      rating: 5,
+    });
+    expect(map.get('Taco Bell vs Chipotle with Neil Campbell')).toEqual({
+      restaurant: 'Taco Bell',
+    });
+    expect(map.get('Kills Draft with Someone')).toEqual({ restaurant: 'Popeyes', rating: 3.5 });
+  });
+
+  it('applies hand corrections, dropping the list score', () => {
+    const wikitext =
+      "{|\n!Restaurant\n!Rating\n!Release Date\n!Episode\n!notes\n|-\n|Domino's\n|5.00\n|May 28, 2026\n|[[Movita Juice Bar with Julian Stern|546]]\n|\n|}";
+    expect(parseRestaurantsPage(wikitext).get('Movita Juice Bar with Julian Stern')).toEqual({
+      restaurant: 'Movita Juice Bar',
+    });
+  });
+
+  it('matches titles after a theme and with a number', () => {
+    expect(isTitleRestaurant('IHOP 6: Sonic Menu with Bryan Quinby', 'IHOP')).toBe(true);
+    expect(isTitleRestaurant('Drac-Dough-Ber-Fang 🧛: STK with Stavros Halkias', 'STK')).toBe(true);
+    expect(isTitleRestaurant("Steak 'n Shake 5 with Evan Susser", "Steak 'n Shake")).toBe(true);
+    expect(isTitleRestaurant('Movita Juice Bar with Julian Stern', "Domino's")).toBe(false);
   });
 
   it('normalizes non-breaking spaces in names', () => {
