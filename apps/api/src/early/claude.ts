@@ -13,10 +13,11 @@ How scores work on the show:
 - Ice cream and dessert episodes may use "Little Pink Spoons" instead of forks: use unit "spoons" for those.
 - People sometimes joke ("a million forks", "six pitchforks") and then settle on a real score. Use the score they settle on. If the only score is a joke number, return it as given.
 - Only scores for the restaurant this episode reviews. Ignore segments about other things (Snack or Wack, listener questions, past episodes, other restaurants mentioned in passing) and ignore hypothetical or teasing numbers before the actual verdict.
-- Producers or other people in the room sometimes give scores too. Include anyone who clearly gives one.
+- People in the room often give scores too, especially Amelia Marino and Emma Erdbrink. Include anyone who clearly gives one, including when the hosts ask them by name.
 
 About the transcript:
-- It's machine-made: there are no speaker labels, and names, food items and numbers can be misheard ("for forks" may mean "four forks"). Work out who is speaking from context, e.g. "Nick, what are you giving it?" followed by the answer, or someone announcing their own score.
+- It's machine-made: there are no speaker labels, and names, food items and numbers can be misheard. Common slips: "tine" written as "time" ("three forks, one time" is 3.25), "forks" as "works" or "fox", "four" as "for". Names can come out mangled too (Emma may appear as something like "Daeus"); use the real name when context makes it clear.
+- Work out who is speaking from context, e.g. "What do you think, Mitch?" followed by the answer, or someone announcing their own score. The host who hasn't scored yet usually goes last.
 - Each line starts with its timestamp in the episode.
 
 For each person who gives a score, return:

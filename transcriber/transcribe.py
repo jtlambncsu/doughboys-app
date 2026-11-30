@@ -22,7 +22,7 @@ from faster_whisper import WhisperModel
 USER_AGENT = "doughboys-app-transcriber/0.1 (unofficial fan app; https://www.doughboysapp.com)"
 # Spelling hints: names and words the show uses, so Whisper writes them correctly.
 PROMPT = (
-    "Doughboys podcast with Nick Wiger and Mike Mitchell (Mitch). "
+    "Doughboys podcast with Nick Wiger and Mike Mitchell (Mitch), Amelia Marino and Emma Erdbrink. "
     "Fork ratings: four forks, three forks and a tine, two tines. Little Pink Spoons."
 )
 
