@@ -25,8 +25,9 @@ Transcribe new episodes ourselves with open-source Whisper, then have Claude rea
    and returns each person's score, unit, order and timestamp. Saved to the EarlyScores table;
    the owner gets an email.
 4. **The API** adds them to episodes the wiki hasn't scored, labelled "Early scores", only when
-   `EARLY_SCORES_PUBLIC` is on. They never count toward the leaderboard; wiki scores always
-   win.
+   `EARLY_SCORES_PUBLIC` is on. Once the wiki has an episode, its scores win; the audio only
+   adds people the wiki doesn't list (often the producers in the room), marked "From the
+   audio". They never count toward any average or the leaderboard.
 
 Cost controls: Spot (a few cents per episode); no NAT gateway (public subnets, a public IP,
 a security group with no inbound rules); one task at a time; a monthly cap on audio hours

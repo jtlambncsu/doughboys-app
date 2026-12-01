@@ -65,17 +65,36 @@ function EpisodePage() {
       )}
 
       {episode.ratings.length > 0 ? (
-        <section aria-label="Ratings" className="grid gap-3 sm:grid-cols-2">
-          {episode.ratings.map((rating) => (
-            <RatingCard
-              key={rating.person}
-              person={rating.person}
-              forks={rating.forks}
-              unit={rating.unit}
-              noScore={rating.raw}
-              ordered={rating.ordered}
-            />
-          ))}
+        <section aria-label="Ratings" className="space-y-2">
+          <div className="grid gap-3 sm:grid-cols-2">
+            {episode.ratings.map((rating) => (
+              <RatingCard
+                key={rating.person}
+                person={rating.person}
+                forks={rating.forks}
+                unit={rating.unit}
+                noScore={rating.raw}
+                ordered={rating.ordered}
+              />
+            ))}
+            {episode.alsoFromAudio?.map((rating) => (
+              <RatingCard
+                key={`audio-${rating.person}`}
+                person={rating.person}
+                forks={rating.forks}
+                unit={rating.unit}
+                ordered={rating.ordered}
+                fromAudio
+                {...(rating.at && { footnote: `Said at ${rating.at}` })}
+              />
+            ))}
+          </div>
+          {episode.alsoFromAudio?.length ? (
+            <p className="text-muted-foreground text-xs">
+              Scores marked “From the audio” were picked out of the episode automatically and aren’t
+              on the wiki. They don’t change the overall score.
+            </p>
+          ) : null}
         </section>
       ) : episode.early ? (
         <EarlyScores early={episode.early} />

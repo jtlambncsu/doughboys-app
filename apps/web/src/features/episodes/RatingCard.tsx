@@ -1,3 +1,4 @@
+import { AudioLines } from 'lucide-react';
 import { ForkScore } from '@/components/ForkScore';
 import { ForkTines } from '@/components/ForkTines';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -10,6 +11,7 @@ export function RatingCard({
   noScore,
   ordered,
   footnote,
+  fromAudio = false,
 }: {
   person: string;
   forks: number | null;
@@ -18,11 +20,21 @@ export function RatingCard({
   noScore?: string;
   ordered: string[];
   footnote?: string;
+  /** Heard in the episode's audio rather than listed on the wiki (ADR 0016). */
+  fromAudio?: boolean;
 }) {
   return (
     <Card className="gap-2 py-4">
       <CardHeader className="flex flex-row items-start justify-between gap-2 px-4">
-        <CardTitle className="text-base">{person}</CardTitle>
+        <div className="space-y-1">
+          <CardTitle className="text-base">{person}</CardTitle>
+          {fromAudio && (
+            <span className="bg-primary/10 text-primary inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium">
+              <AudioLines className="size-3" aria-hidden />
+              From the audio
+            </span>
+          )}
+        </div>
         {forks === null ? (
           <span className="text-muted-foreground text-sm">{noScore || 'No rating'}</span>
         ) : (

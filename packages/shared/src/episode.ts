@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { earlyScoresSchema } from './earlyScores.js';
+import { earlyRatingSchema, earlyScoresSchema } from './earlyScores.js';
 
 /** One person's verdict at the end of an episode: what they ordered and their fork rating. */
 export const ratingSchema = z.object({
@@ -67,11 +67,16 @@ export const episodeSchema = z.object({
   early: earlyScoresSchema.optional(),
   /** The early scores' average, for lists. */
   earlyForks: z.number().optional(),
+  /**
+   * On episodes the wiki has scored: people the audio heard give a score whom the wiki doesn't
+   * list (often the producers in the room). Shown alongside, never in the averages.
+   */
+  alsoFromAudio: z.array(earlyRatingSchema).optional(),
 });
 export type Episode = z.infer<typeof episodeSchema>;
 
 /** A list item: no per-person orders or page details, to keep the list response small. */
-export type EpisodeSummary = Omit<Episode, 'ratings' | 'details' | 'early'>;
+export type EpisodeSummary = Omit<Episode, 'ratings' | 'details' | 'early' | 'alsoFromAudio'>;
 
 /** One row of the leaderboard. */
 /** What kind of place a "restaurant" from the wiki is. Some reviews aren't of restaurants. */

@@ -72,7 +72,15 @@ export const db = {
   },
   summaries() {
     return [...this.episodes.values()]
-      .map(({ ratings: _ratings, details: _details, early: _early, ...summary }) => summary)
+      .map(
+        ({
+          ratings: _ratings,
+          details: _details,
+          early: _early,
+          alsoFromAudio: _audio,
+          ...summary
+        }) => summary,
+      )
       .sort((a, b) => (b.releaseDate ?? '').localeCompare(a.releaseDate ?? ''));
   },
 };

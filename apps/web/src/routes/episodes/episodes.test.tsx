@@ -215,4 +215,25 @@ describe('early scores', () => {
     expect(row).toHaveTextContent('3.63');
     expect(row).toHaveTextContent('early');
   });
+
+  it('adds people the wiki leaves out, marked as from the audio', async () => {
+    db.add({
+      slug: "Gino's East with Carmen Christopher",
+      averageForks: 3.17,
+      ratings: [{ person: 'Nick Wiger', forks: 4, unit: 'forks', raw: '4 forks', ordered: [] }],
+      alsoFromAudio: [
+        { person: 'Amelia Marino', forks: 3.75, unit: 'forks', ordered: [], at: '1:44:11' },
+      ],
+    });
+    renderApp(`/episodes/${encodeURIComponent("Gino's East with Carmen Christopher")}`);
+
+    const ratings = await screen.findByRole('region', { name: 'Ratings' });
+    const amelia = within(ratings).getByText('Amelia Marino').closest('[data-slot=card]');
+    expect(amelia).toHaveTextContent('From the audio');
+    expect(amelia).toHaveTextContent('3.75 forks');
+    expect(
+      within(ratings).getByText('Nick Wiger').closest('[data-slot=card]'),
+    ).not.toHaveTextContent('From the audio');
+    expect(ratings).toHaveTextContent('They don’t change the overall score.');
+  });
 });

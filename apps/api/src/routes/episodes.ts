@@ -7,6 +7,7 @@ import {
   type ChainDetail,
 } from '@doughboys-app/shared';
 import type { Catalog } from '../catalog.js';
+import { samePerson } from '../early/compare.js';
 import type { EpisodeStore } from '../stores/types.js';
 
 export function episodesRouter(store: EpisodeStore, catalog: Catalog) {
@@ -14,8 +15,8 @@ export function episodesRouter(store: EpisodeStore, catalog: Catalog) {
   const list = catalog.episodes;
   const chainInfo = catalog.chainInfo;
 
-  // Early scores (ADR 0016) fill in only while the wiki has no scores for an episode, and
-  // never count toward the leaderboard.
+  // Early scores (ADR 0016) fill in while the wiki has no scores for an episode; after that
+  // they only add people the wiki doesn't list. They never count toward any average.
   router.get('/episodes', async (_req, res) => {
     const [episodes, early] = await Promise.all([list(), catalog.early()]);
     res.json(
@@ -37,16 +38,22 @@ export function episodesRouter(store: EpisodeStore, catalog: Catalog) {
       res.status(404).json({ error: 'Episode not found' });
       return;
     }
-    const scores = episode.ratings.length === 0 ? early.get(episode.slug) : undefined;
-    res.json(
-      scores
-        ? {
-            ...episode,
-            early: scores,
-            ...(scores.averageForks !== undefined && { earlyForks: scores.averageForks }),
-          }
-        : episode,
+    const scores = early.get(episode.slug);
+    if (scores && episode.ratings.length === 0) {
+      res.json({
+        ...episode,
+        early: scores,
+        ...(scores.averageForks !== undefined && { earlyForks: scores.averageForks }),
+      });
+      return;
+    }
+    // The wiki has scores: add only people it doesn't list, with a number.
+    const extra = (scores?.ratings ?? []).filter(
+      (heard) =>
+        heard.forks !== null &&
+        !episode.ratings.some((listed) => samePerson(listed.person, heard.person)),
     );
+    res.json(extra.length ? { ...episode, alsoFromAudio: extra } : episode);
   });
 
   router.get('/chains', async (_req, res) => {

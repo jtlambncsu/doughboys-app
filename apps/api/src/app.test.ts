@@ -149,8 +149,45 @@ describe('early scores', () => {
     const app = createApp({ store: withEpisodes(), earlyScores: early, cacheMs: 0 });
     const ihop = await request(app).get('/api/episodes/IHOP%20with%20Alison%20Agosti');
     expect(ihop.body).not.toHaveProperty('early');
+    // Nick is on the wiki, so the audio's (different) score for him isn't added.
+    expect(ihop.body).not.toHaveProperty('alsoFromAudio');
     const chains = await request(app).get('/api/chains');
     expect(chains.body.find((c: { name: string }) => c.name === 'TMNT Pizza')).toBeUndefined();
+  });
+
+  it('adds people the wiki leaves out, on scored episodes', async () => {
+    const gino = episode({
+      slug: "Gino's East with Carmen Christopher",
+      averageForks: 3.17,
+      ratings: [
+        { person: 'Nick Wiger', forks: 4, unit: 'forks', raw: '4 forks', ordered: [] },
+        { person: 'Mike Mitchell', forks: 3.5, unit: 'forks', raw: '3.5 forks', ordered: [] },
+      ],
+    });
+    const heard = new MemoryEarlyStore();
+    await heard.put({
+      ...record,
+      slug: gino.slug,
+      ratings: [
+        { person: 'Nick Wiger', forks: 4, unit: 'forks', ordered: [] },
+        { person: 'Mitch', forks: 3.5, unit: 'forks', ordered: [] },
+        { person: 'Amelia Marino', forks: 3.75, unit: 'forks', ordered: [], at: '1:44:11' },
+        { person: 'Emma Erdbrink', forks: null, unit: 'forks', ordered: [] },
+      ],
+    });
+    const app = createApp({
+      store: new InMemoryEpisodeStore([gino]),
+      earlyScores: heard,
+      cacheMs: 0,
+    });
+
+    const res = await request(app).get(`/api/episodes/${encodeURIComponent(gino.slug)}`);
+    expect(res.body.ratings).toHaveLength(2);
+    expect(res.body.averageForks).toBe(3.17);
+    expect(res.body.alsoFromAudio).toEqual([
+      { person: 'Amelia Marino', forks: 3.75, unit: 'forks', ordered: [], at: '1:44:11' },
+    ]);
+    expect(res.body).not.toHaveProperty('early');
   });
 
   it('is off without the early-scores store', async () => {
