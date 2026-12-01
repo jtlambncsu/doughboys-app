@@ -43,7 +43,8 @@ const isFresh = (record: EarlyRecord, now: Date) =>
 /**
  * Runs hourly (ADR 0016). First it queues episodes that need early scores: new main-show
  * episodes the wiki hasn't scored, released in the last few weeks, plus any test-run numbers.
- * Then it starts queued ones while fewer than `maxRunning` are transcribing. Each start first
+ * Then it starts queued ones while fewer than `maxRunning` are transcribing: unscored episodes
+ * first, so a test run never holds up a new episode. Each start first
  * claims the episode's audio minutes against the monthly cap, so the bill has a hard ceiling;
  * hitting it emails the owner.
  */
@@ -57,7 +58,10 @@ export async function startTranscriptions(
   // --- Queue what needs doing. ---
   const feed = new Map((await deps.feed.episodes()).map((item) => [item.number, item]));
   const recentSince = new Date(now.getTime() - RECENT_DAYS * 86_400_000).toISOString().slice(0, 10);
-  const wanted = (await deps.episodes.listEpisodes()).filter((episode) =>
+  const episodes = await deps.episodes.listEpisodes();
+  // Episodes the wiki has scored only matter for test runs, so they wait their turn.
+  const scored = new Set(episodes.filter((e) => e.averageForks !== undefined).map((e) => e.slug));
+  const wanted = episodes.filter((episode) =>
     numbers
       ? episode.series === 'main' && numbers.includes(episode.number ?? '')
       : episode.series === 'main' &&
@@ -95,7 +99,11 @@ export async function startTranscriptions(
         r.status === 'queued' ||
         (r.status === 'transcribing' && !isFresh(r, now) && r.attempts < MAX_ATTEMPTS),
     )
-    .sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+    .sort(
+      (a, b) =>
+        Number(scored.has(a.slug)) - Number(scored.has(b.slug)) ||
+        a.startedAt.localeCompare(b.startedAt),
+    );
   const month = now.toISOString().slice(0, 7);
   const capped: string[] = [];
 

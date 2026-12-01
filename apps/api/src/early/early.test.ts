@@ -132,6 +132,27 @@ describe('startTranscriptions', () => {
     expect((await startTranscriptions(deps, { capMinutes: 2400, now: NOW })).started).toEqual([]);
   });
 
+  it('starts new episodes before test-run ones queued earlier', async () => {
+    const deps = setup(
+      [episode('561', '2026-09-17', { averageForks: 3.05 }), episode('570', '2026-11-19')],
+      [feedItem('561'), feedItem('570')],
+    );
+    // A test run queues 561 and starts nothing (pretend something is running).
+    await deps.early.put({
+      slug: 'Busy',
+      status: 'transcribing',
+      attempts: 1,
+      startedAt: NOW.toISOString(),
+      audioMinutes: 60,
+    });
+    await startTranscriptions(deps, { capMinutes: 2400, numbers: ['561'], now: NOW });
+    await deps.early.put({ ...(await deps.early.get('Busy'))!, status: 'done' });
+
+    const later = new Date(NOW.getTime() + 3_600_000);
+    const result = await startTranscriptions(deps, { capMinutes: 2400, now: later });
+    expect(result.started).toEqual(['Episode 570 with Someone']);
+  });
+
   it('test runs queue episodes by number, even ones the wiki has scored', async () => {
     const deps = setup(
       [episode('561', '2026-09-17', { averageForks: 3.05 }), episode('560', '2026-09-10')],
