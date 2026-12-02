@@ -266,3 +266,27 @@ hosts (`cas-server.xethub.hf.co`, …) that the sandbox's network allowlist didn
 
 **Fix:** `HF_HUB_DISABLE_XET=1` uses plain HTTPS downloads from one CDN host. The Dockerfile
 sets it too, and bakes the model into the image so tasks never download it at run time.
+
+## Long episodes silently never got early scores
+
+**Symptom:** Early scores worked for every ~2-hour episode, but TMNT Pizzeria (2 h 53 min) sat
+"transcribing" and was started three times; BHC Chicken (2 h 46 min) got stuck too. No error
+email, because nothing caught the failure.
+
+**Cause:** faster-whisper computes audio features for the whole file at once. Measured locally
+on TMNT's audio: **10.5 GB peak**, while the Fargate task has 8 GB, so ECS killed it for running
+out of memory before any transcript was saved. Two-hour episodes peak around 7 GB, just under,
+which is why the test run looked perfect. Then the starter treated the lost task like a Spot
+interruption and transcribed again (and again).
+
+**Fix:**
+
+- The transcriber splits the audio into ~20-minute pieces, cut in pauses found by the voice
+  detector, and offsets the timestamps. Memory stays around 3 GB for any length.
+- A lost step never transcribes again if a transcript exists: the starter only re-runs Claude's
+  reading, which now streams (no 10-minute SDK cap), has a bigger budget and 15 minutes.
+- Failures are recorded (`read_failed`, `transcribe_failed`) and emailed instead of looking
+  "in progress" forever.
+
+**Lesson:** test with the extremes, not the typical case: the longest episode, not the median.
+And make every failure loud and recorded, especially when a retry costs money.

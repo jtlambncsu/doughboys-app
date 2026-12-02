@@ -8,8 +8,18 @@ version of OpenAI's open-source Whisper model) is a Python library.
 - `Dockerfile`: the image `cdk deploy` builds and ECS runs on Fargate Spot. The model
   (`small.en`) is baked in.
 
-Speed on 4 vCPUs: about 2.7× faster than real time, so a 3-hour episode takes about an hour
+Speed on 4 vCPUs: about 3-5× faster than real time, so a 3-hour episode takes under an hour
 and costs a few cents.
+
+The audio is transcribed in ~20-minute pieces, cut in pauses. Whisper computes features for
+everything it's given at once, which needed 10.5 GB for a 3-hour episode (the task has 8 GB);
+pieces keep memory around 3 GB for any length.
+
+## Tests
+
+```bash
+.venv/bin/python -m unittest test_pieces
+```
 
 ## Running it locally
 

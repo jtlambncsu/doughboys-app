@@ -1,4 +1,12 @@
-import type { Alerts, EarlyRecord, EarlyStore, TranscriptionRunner } from './types.js';
+import type {
+  Alerts,
+  EarlyRecord,
+  EarlyStore,
+  ReadTrigger,
+  Transcript,
+  TranscriptionRunner,
+  TranscriptSource,
+} from './types.js';
 
 export class MemoryEarlyStore implements EarlyStore {
   readonly records = new Map<string, EarlyRecord>();
@@ -45,5 +53,24 @@ export class FakeAlerts implements Alerts {
   readonly sent: { subject: string; message: string }[] = [];
   async send(subject: string, message: string) {
     this.sent.push({ subject, message });
+  }
+}
+
+export class FakeTranscripts implements TranscriptSource {
+  readonly saved = new Map<string, Transcript>();
+  async get(key: string) {
+    const transcript = this.saved.get(key);
+    if (!transcript) throw new Error(`No transcript ${key}`);
+    return transcript;
+  }
+  async exists(key: string) {
+    return this.saved.has(key);
+  }
+}
+
+export class FakeReadTrigger implements ReadTrigger {
+  readonly slugs: string[] = [];
+  async reread(slug: string) {
+    this.slugs.push(slug);
   }
 }

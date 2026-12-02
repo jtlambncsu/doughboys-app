@@ -17,7 +17,10 @@ import tempfile
 import time
 import urllib.request
 
-from faster_whisper import WhisperModel
+from faster_whisper import WhisperModel, decode_audio
+from faster_whisper.vad import VadOptions, get_speech_timestamps
+
+from pieces import SAMPLE_RATE, cut_points
 
 USER_AGENT = "doughboys-app-transcriber/0.1 (unofficial fan app; https://www.doughboysapp.com)"
 # Spelling hints: names and words the show uses, so Whisper writes them correctly.
@@ -41,26 +44,34 @@ def download(url, path):
 def transcribe(model_path, audio_path):
     started = time.time()
     model = WhisperModel(model_path, device="cpu", compute_type="int8")
-    segments, info = model.transcribe(
-        audio_path,
-        language="en",
-        # Skip silence and music beds; beam 1 is much faster and plenty for finding scores.
-        vad_filter=True,
-        beam_size=1,
-        initial_prompt=PROMPT,
-    )
+    audio = decode_audio(audio_path, sampling_rate=SAMPLE_RATE)
+    duration = len(audio) / SAMPLE_RATE
+    cuts = cut_points(len(audio), get_speech_timestamps(audio, VadOptions()))
+    log(f"{duration / 60:.0f} min of audio in {len(cuts) - 1} pieces")
+
     rows = []
-    next_report = 600
-    for segment in segments:
-        rows.append(
-            {"start": round(segment.start, 1), "end": round(segment.end, 1), "text": segment.text.strip()}
+    for start, end in zip(cuts, cuts[1:]):
+        offset = start / SAMPLE_RATE
+        segments, _ = model.transcribe(
+            audio[start:end],
+            language="en",
+            # Skip silence and music beds; beam 1 is much faster and plenty for finding scores.
+            vad_filter=True,
+            beam_size=1,
+            initial_prompt=PROMPT,
         )
-        if segment.end >= next_report:
-            minutes = (time.time() - started) / 60
-            log(f"{segment.end / 60:.0f} of {info.duration / 60:.0f} min after {minutes:.1f} min")
-            next_report += 600
-    log(f"transcribed {info.duration / 60:.0f} min in {(time.time() - started) / 60:.1f} min")
-    return info.duration, rows
+        for segment in segments:
+            rows.append(
+                {
+                    "start": round(offset + segment.start, 1),
+                    "end": round(offset + segment.end, 1),
+                    "text": segment.text.strip(),
+                }
+            )
+        minutes = (time.time() - started) / 60
+        log(f"{end / SAMPLE_RATE / 60:.0f} of {duration / 60:.0f} min after {minutes:.1f} min")
+    log(f"transcribed {duration / 60:.0f} min in {(time.time() - started) / 60:.1f} min")
+    return duration, rows
 
 
 def main():

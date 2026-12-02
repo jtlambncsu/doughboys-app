@@ -132,6 +132,14 @@ describe('parseRestaurantsPage', () => {
     });
   });
 
+  it('can rename only, keeping the list score', () => {
+    const wikitext =
+      "{|\n!Restaurant\n!Rating\n!Release Date\n!Episode\n!notes\n|-\n|Hillstone\n|4.75\n|February 26, 2026\n|[[Houston's with Elena Crevello and Chelsea Davison|533]]\n|Houston's\n|}";
+    expect(
+      parseRestaurantsPage(wikitext).get("Houston's with Elena Crevello and Chelsea Davison"),
+    ).toEqual({ restaurant: "Houston's", rating: 4.75 });
+  });
+
   it('matches titles after a theme and with a number', () => {
     expect(isTitleRestaurant('IHOP 6: Sonic Menu with Bryan Quinby', 'IHOP')).toBe(true);
     expect(isTitleRestaurant('Drac-Dough-Ber-Fang 🧛: STK with Stavros Halkias', 'STK')).toBe(true);

@@ -59,7 +59,9 @@ export class ClaudeScoreReader implements ScoreReader {
 
   private getClient() {
     this.client ??= this.getApiKey().then(
-      (apiKey) => new Anthropic({ maxRetries: 3, ...this.clientOptions, apiKey }),
+      // One retry, and under the Lambda's 15 minutes.
+      (apiKey) =>
+        new Anthropic({ maxRetries: 1, timeout: 13 * 60 * 1000, ...this.clientOptions, apiKey }),
     );
     this.client.catch(() => (this.client = undefined));
     return this.client;
@@ -70,9 +72,11 @@ export class ClaudeScoreReader implements ScoreReader {
     { title, guests }: { title: string; guests: string[] },
   ): Promise<EarlyRating[]> {
     const client = await this.getClient();
-    const response = await client.beta.messages.parse({
+    // Streamed: a 3-hour transcript can take Claude several minutes, and the SDK caps
+    // non-streaming requests at 10. Room for thinking plus the answer.
+    const stream = client.beta.messages.stream({
       model: MODEL,
-      max_tokens: 16000,
+      max_tokens: 32000,
       // Picking the real verdicts out of three hours of banter takes some care.
       output_config: { effort: 'medium', format: betaZodOutputFormat(resultSchema) },
       betas: ['server-side-fallback-2026-07-01'],
@@ -92,9 +96,12 @@ export class ClaudeScoreReader implements ScoreReader {
         },
       ],
     });
+    const response = await stream.finalMessage();
     const output = response.parsed_output;
     if (response.stop_reason === 'refusal' || !output) {
-      throw new ScoreReadingError(`No scores read (stop reason: ${response.stop_reason})`);
+      throw new ScoreReadingError(
+        `No scores read (stop reason: ${response.stop_reason}, ${response.usage.input_tokens} tokens in, ${response.usage.output_tokens} out)`,
+      );
     }
     return output.ratings.map((r) => ({ ...r, person: r.person.trim() }));
   }

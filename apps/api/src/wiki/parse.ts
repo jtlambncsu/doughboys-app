@@ -9,7 +9,7 @@ import {
   type Quote,
   type Rating,
 } from '@doughboys-app/shared';
-import { EPISODE_RESTAURANTS } from './overrides.js';
+import { EPISODE_RESTAURANTS, type EpisodeRestaurantFix } from './overrides.js';
 
 export const WIKI_BASE = 'https://doughboys.fandom.com/wiki/';
 
@@ -209,7 +209,7 @@ export function isTitleRestaurant(episodeTitle: string, restaurant: string) {
  */
 export function parseRestaurantsPage(
   wikitext: string,
-  overrides: Record<string, string> = EPISODE_RESTAURANTS,
+  overrides: Record<string, EpisodeRestaurantFix> = EPISODE_RESTAURANTS,
 ): Map<string, RestaurantEntry> {
   const byEpisode = new Map<string, RestaurantEntry & { priority: number }>();
   for (const table of wtf(wikitext).tables()) {
@@ -230,8 +230,19 @@ export function parseRestaurantsPage(
       }
     }
   }
-  for (const [page, restaurant] of Object.entries(overrides)) {
-    byEpisode.set(normalizeTitle(page), { restaurant, priority: 3 });
+  for (const [page, fix] of Object.entries(overrides)) {
+    const key = normalizeTitle(page);
+    const listed = byEpisode.get(key);
+    byEpisode.set(
+      key,
+      typeof fix === 'string'
+        ? { restaurant: fix, priority: 3 }
+        : {
+            restaurant: fix.restaurant,
+            ...(listed?.rating !== undefined && { rating: listed.rating }),
+            priority: 3,
+          },
+    );
   }
   return new Map(
     [...byEpisode].map(([key, { priority: _priority, ...entry }]) => [key, entry] as const),

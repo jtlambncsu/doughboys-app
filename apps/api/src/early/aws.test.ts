@@ -1,17 +1,46 @@
 import { ConditionalCheckFailedException, DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { ECSClient, RunTaskCommand } from '@aws-sdk/client-ecs';
+import { InvokeCommand, LambdaClient } from '@aws-sdk/client-lambda';
+import { HeadObjectCommand, NotFound, S3Client } from '@aws-sdk/client-s3';
 import { DynamoDBDocumentClient, ScanCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import { mockClient } from 'aws-sdk-client-mock';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { EcsTranscriptionRunner } from './aws.js';
+import { EcsTranscriptionRunner, LambdaReadTrigger, S3TranscriptSource } from './aws.js';
 import { DynamoEarlyStore } from './dynamo.js';
 
 const dynamo = mockClient(DynamoDBDocumentClient);
 const ecs = mockClient(ECSClient);
+const s3 = mockClient(S3Client);
+const lambda = mockClient(LambdaClient);
 
 beforeEach(() => {
   dynamo.reset();
   ecs.reset();
+  s3.reset();
+  lambda.reset();
+});
+
+describe('S3TranscriptSource.exists', () => {
+  it('is true for a saved transcript and false for a missing one', async () => {
+    s3.on(HeadObjectCommand)
+      .resolvesOnce({})
+      .rejectsOnce(new NotFound({ message: 'nope', $metadata: {} }));
+    const source = new S3TranscriptSource('bucket', new S3Client({}));
+    expect(await source.exists('transcripts/a.json')).toBe(true);
+    expect(await source.exists('transcripts/b.json')).toBe(false);
+  });
+});
+
+describe('LambdaReadTrigger', () => {
+  it('invokes the reading Lambda without waiting, with the slug', async () => {
+    lambda.on(InvokeCommand).resolves({ StatusCode: 202 });
+    await new LambdaReadTrigger('ReadFn', new LambdaClient({})).reread('TMNT Pizzeria');
+    expect(lambda.commandCalls(InvokeCommand)[0]!.args[0].input).toMatchObject({
+      FunctionName: 'ReadFn',
+      InvocationType: 'Event',
+      Payload: JSON.stringify({ slugs: ['TMNT Pizzeria'] }),
+    });
+  });
 });
 
 describe('DynamoEarlyStore', () => {

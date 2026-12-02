@@ -3,8 +3,14 @@ import type { Episode, EarlyRating } from '@doughboys-app/shared';
 import type { FeedEpisode, FeedSource } from '../feed/feed.js';
 import { InMemoryEpisodeStore } from '../stores/memory.js';
 import { compareScores, samePerson } from './compare.js';
-import { FakeAlerts, FakeRunner, MemoryEarlyStore } from './memory.js';
-import { guestsFromTitle, readScores } from './read.js';
+import {
+  FakeAlerts,
+  FakeReadTrigger,
+  FakeRunner,
+  FakeTranscripts,
+  MemoryEarlyStore,
+} from './memory.js';
+import { guestsFromTitle, readScores, readScoresOrRecordFailure } from './read.js';
 import { startTranscriptions } from './start.js';
 import type { ScoreReader, Transcript } from './types.js';
 
@@ -36,6 +42,8 @@ function setup(episodes: Episode[], feed: FeedEpisode[]) {
     early: new MemoryEarlyStore(),
     runner: new FakeRunner(),
     alerts: new FakeAlerts(),
+    transcripts: new FakeTranscripts(),
+    reader: new FakeReadTrigger(),
   };
   return deps;
 }
@@ -130,6 +138,20 @@ describe('startTranscriptions', () => {
 
     await deps.early.put({ ...lost, attempts: 3 });
     expect((await startTranscriptions(deps, { capMinutes: 2400, now: NOW })).started).toEqual([]);
+    expect(await deps.early.get(lost.slug)).toMatchObject({ status: 'transcribe_failed' });
+    expect(deps.alerts.sent.at(-1)!.subject).toBe(
+      'Doughboys App: early scores gave up on an episode',
+    );
+
+    // After a fix, a forced test run queues it again.
+    const forced = await startTranscriptions(deps, {
+      capMinutes: 2400,
+      numbers: ['570'],
+      force: true,
+      now: NOW,
+    });
+    expect(forced.queued).toEqual([lost.slug]);
+    expect(forced.started).toEqual([lost.slug]);
   });
 
   it('starts new episodes before test-run ones queued earlier', async () => {
@@ -151,6 +173,40 @@ describe('startTranscriptions', () => {
     const later = new Date(NOW.getTime() + 3_600_000);
     const result = await startTranscriptions(deps, { capMinutes: 2400, now: later });
     expect(result.started).toEqual(['Episode 570 with Someone']);
+  });
+
+  it('reads a saved transcript again instead of transcribing again', async () => {
+    const deps = setup([episode('570', '2026-11-19')], [feedItem('570')]);
+    const slug = 'Episode 570 with Someone';
+    await deps.early.put({
+      slug,
+      status: 'transcribing',
+      attempts: 1,
+      startedAt: '2026-11-30T01:00:00Z', // lost: 15 hours ago
+      audioMinutes: 120,
+      audioUrl: 'https://audio.example/570.mp3',
+    });
+    deps.transcripts.saved.set('transcripts/episode-570-with-someone.json', {
+      slug,
+      model: 'small.en',
+      duration: 7200,
+      segments: [],
+    });
+
+    const result = await startTranscriptions(deps, { capMinutes: 2400, now: NOW });
+
+    expect(result.reread).toEqual([slug]);
+    expect(result.started).toEqual([]);
+    expect(deps.reader.slugs).toEqual([slug]);
+    expect(await deps.early.get(slug)).toMatchObject({ status: 'reading', readAttempts: 1 });
+    expect(deps.early.usage.get('2026-11')).toBeUndefined();
+
+    // A failed read is retried once more, then left alone.
+    await deps.early.put({ ...(await deps.early.get(slug))!, status: 'read_failed' });
+    await startTranscriptions(deps, { capMinutes: 2400, now: NOW });
+    await deps.early.put({ ...(await deps.early.get(slug))!, status: 'read_failed' });
+    expect((await startTranscriptions(deps, { capMinutes: 2400, now: NOW })).reread).toEqual([]);
+    expect(deps.reader.slugs).toHaveLength(2);
   });
 
   it('test runs queue episodes by number, even ones the wiki has scored', async () => {
@@ -184,7 +240,7 @@ describe('readScores', () => {
         [episode('561', '2026-11-19', { slug: transcript.slug, title: transcript.slug })],
         [],
       ),
-      transcripts: { get: async () => transcript },
+      transcripts: { get: async () => transcript, exists: async () => true },
       reader: reader([
         { person: 'Mike Mitchell', forks: 3.25, unit: 'forks', ordered: [], at: '1:40:00' },
       ]),
@@ -215,7 +271,7 @@ describe('readScores', () => {
     });
     const deps = {
       ...setup([wiki], []),
-      transcripts: { get: async () => transcript },
+      transcripts: { get: async () => transcript, exists: async () => true },
       reader: reader([
         { person: 'Nick Wiger', forks: 3, unit: 'forks', ordered: [] },
         { person: 'Mitch', forks: 3.5, unit: 'forks', ordered: [] },
@@ -235,11 +291,51 @@ describe('readScores', () => {
         [episode('561', '2026-11-19', { slug: transcript.slug, title: transcript.slug })],
         [],
       ),
-      transcripts: { get: async () => transcript },
+      transcripts: { get: async () => transcript, exists: async () => true },
       reader: reader([]),
     };
     await readScores(deps, 'k');
     expect((await deps.early.get(transcript.slug))?.status).toBe('no_scores');
+  });
+});
+
+describe('readScoresOrRecordFailure', () => {
+  it('records the error and emails it, instead of leaving the episode "in progress"', async () => {
+    const deps = {
+      ...setup(
+        [episode('561', '2026-11-19', { slug: transcript.slug, title: transcript.slug })],
+        [],
+      ),
+      transcripts: { get: async () => transcript, exists: async () => true },
+      reader: {
+        read: async () => {
+          throw new Error('No scores read (stop reason: max_tokens)');
+        },
+      },
+    };
+    await deps.early.put({
+      slug: transcript.slug,
+      status: 'reading',
+      attempts: 1,
+      readAttempts: 1,
+      startedAt: NOW.toISOString(),
+      audioMinutes: 117,
+    });
+
+    const result = await readScoresOrRecordFailure(
+      deps,
+      'transcripts/episode-561-with-andrea-jin.json',
+    );
+
+    expect(result).toMatchObject({ error: 'No scores read (stop reason: max_tokens)' });
+    expect(await deps.early.get(transcript.slug)).toMatchObject({
+      status: 'read_failed',
+      error: 'No scores read (stop reason: max_tokens)',
+    });
+    expect(deps.alerts.sent[0]!.subject).toBe(
+      'Doughboys App early scores failed: Episode 561 with Andrea Jin',
+    );
+    expect(deps.alerts.sent[0]!.message).toContain('try reading it once more');
   });
 });
 

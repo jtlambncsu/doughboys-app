@@ -34,13 +34,17 @@ conventions; when in doubt, do what Puzzle Log does.
   CloudWatch dashboard, email alarms and an AWS Budget (`infra/lib/ops.ts`, `apps/api/src/ops`).
 - Sign-in page look: `infra/branding/` (colors in `settings.json`, our SVG logos), applied
   on deploy (ADR 0015). Never the show's logos.
+- Early scores (ADR 0016): `transcriber/` (Python, faster-whisper) on Fargate Spot, then Claude
+  reads the scores (`apps/api/src/early`). One at a time, monthly audio cap; shown only with
+  `EARLY_SCORES_PUBLIC`. Test with the longest episodes, not typical ones.
 - Ideas for later are in `docs/ROADMAP.md`.
 - Shared: Zod schemas and pure logic in `packages/shared` (consumed as TypeScript source).
 - Infra: AWS CDK in `infra/`, deployed by GitHub Actions on pushes to `main` using OIDC.
 
 ## Conventions
 
-- Before pushing: `npm run format && npm run lint && npm run typecheck && npm test && npm run build`.
+- Before pushing: `npm run format && npm run lint && npm run typecheck && npm test && npm run build`
+  (and `python3 -m unittest test_pieces` in `transcriber/` if you touched it).
 - Add shadcn components from `apps/web` with `npx shadcn@latest add <name>`; don't hand-write
   them. Files in `src/components/ui` are generated code.
 - Web tests render the app with `renderApp(path)` and fake the API with MSW

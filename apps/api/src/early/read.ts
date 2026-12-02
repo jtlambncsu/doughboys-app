@@ -1,7 +1,13 @@
 import { averageForks, tineLabel, type EarlyRating } from '@doughboys-app/shared';
 import type { EpisodeStore } from '../stores/types.js';
 import { compareScores } from './compare.js';
-import type { Alerts, EarlyStore, ScoreReader, TranscriptSource } from './types.js';
+import {
+  transcriptKey,
+  type Alerts,
+  type EarlyStore,
+  type ScoreReader,
+  type TranscriptSource,
+} from './types.js';
 
 export interface ReadDeps {
   transcripts: TranscriptSource;
@@ -85,4 +91,33 @@ export async function readScores(deps: ReadDeps, key: string) {
     );
   }
   return { slug: episode.slug, ratings: ratings.length };
+}
+
+/**
+ * readScores, but a failure is recorded on the episode (status read_failed, with the error)
+ * and emailed, instead of leaving it looking "in progress". The hourly starter retries the
+ * reading once from the saved transcript; it never transcribes again because of this.
+ */
+export async function readScoresOrRecordFailure(deps: ReadDeps, key: string) {
+  try {
+    return await readScores(deps, key);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`Reading ${key} failed`, error);
+    const record = (await deps.early.all()).find((r) => transcriptKey(r.slug) === key);
+    if (record) await deps.early.put({ ...record, status: 'read_failed', error: message });
+    await deps.alerts.send(
+      `Doughboys App early scores failed: ${record?.slug ?? key}`,
+      [
+        `Claude couldn't read the scores from the transcript of "${record?.slug ?? key}".`,
+        '',
+        `Error: ${message}`,
+        '',
+        (record?.readAttempts ?? 0) < 2
+          ? 'The hourly job will try reading it once more (no new transcription).'
+          : "It won't be retried automatically. The transcript is kept in S3.",
+      ].join('\n'),
+    );
+    return { key, error: message };
+  }
 }

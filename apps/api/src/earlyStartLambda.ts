@@ -1,5 +1,10 @@
 import { storeFromEnv } from './config.js';
-import { EcsTranscriptionRunner, SnsAlerts } from './early/aws.js';
+import {
+  EcsTranscriptionRunner,
+  LambdaReadTrigger,
+  S3TranscriptSource,
+  SnsAlerts,
+} from './early/aws.js';
 import { DynamoEarlyStore } from './early/dynamo.js';
 import { startTranscriptions } from './early/start.js';
 import { PodcastFeedSource } from './feed/feed.js';
@@ -24,6 +29,8 @@ export async function handler(event: { numbers?: string[]; force?: boolean } = {
         securityGroup: env.ECS_SECURITY_GROUP!,
       }),
       alerts: new SnsAlerts(env.ALERTS_TOPIC_ARN),
+      transcripts: new S3TranscriptSource(env.TRANSCRIPTS_BUCKET!),
+      reader: new LambdaReadTrigger(env.READ_FUNCTION!),
     },
     {
       capMinutes: Number(env.EARLY_AUDIO_CAP_HOURS ?? 40) * 60,

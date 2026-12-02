@@ -160,6 +160,15 @@ FN=$(aws cloudformation describe-stacks --stack-name DoughboysApi --query "Stack
 aws lambda invoke --function-name "$FN" --cli-binary-format raw-in-base64-out --payload '{"numbers":["561","560","559","558","557","556","555","554","553","552","551","550"]}' /dev/stdout
 ```
 
+**If an episode failed** (you'll get an email): reading failures retry once on their own. To
+read saved transcripts again by hand, or to queue episodes again after a fix:
+
+```bash
+READ=$(aws cloudformation describe-stacks --stack-name DoughboysApi --query "Stacks[0].Outputs[?starts_with(OutputKey,'EarlyScoresReadFunctionName')].OutputValue" --output text)
+aws lambda invoke --function-name "$READ" --cli-binary-format raw-in-base64-out --payload '{"slugs":["TMNT Pizzeria with Podcast: The Ride"]}' /dev/stdout
+aws lambda invoke --function-name "$FN" --cli-binary-format raw-in-base64-out --payload '{"numbers":["570"],"force":true}' /dev/stdout
+```
+
 **Switch it on** once the scorecards look good: add the GitHub variable
 `EARLY_SCORES_PUBLIC` = `true` and re-run the deploy. Set it to `false` to hide them again.
 

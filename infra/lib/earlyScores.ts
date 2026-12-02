@@ -113,56 +113,12 @@ export class EarlyScores extends Construct {
       ? { ALERTS_TOPIC_ARN: props.alertsTopic.topicArn }
       : {};
 
-    // --- Hourly: queue new, unscored episodes; start the next one when none is running. ---
-    const startFn = new NodejsFunction(this, 'StartFunction', {
-      ...defaults,
-      entry: entry('apps/api/src/earlyStartLambda.ts'),
-      timeout: Duration.minutes(2),
-      environment: {
-        ...defaults.environment,
-        EARLY_TABLE: table.tableName,
-        ECS_CLUSTER: cluster.clusterArn,
-        ECS_TASK_DEFINITION: task.taskDefinitionArn,
-        ECS_CONTAINER: container.containerName,
-        ECS_SUBNETS: vpc.publicSubnets.map((subnet) => subnet.subnetId).join(','),
-        ECS_SECURITY_GROUP: securityGroup.securityGroupId,
-        EARLY_AUDIO_CAP_HOURS: String(props.capHours),
-        // One at a time: fits any account's Fargate allowance and keeps surprises small.
-        EARLY_MAX_RUNNING: '1',
-        ...alerts,
-      },
-      logGroup: logs('StartLogs'),
-    });
-    props.episodes.grantReadData(startFn);
-    table.grantReadWriteData(startFn);
-    // Only this task definition, only in this cluster, and only its two roles.
-    startFn.addToRolePolicy(
-      new PolicyStatement({
-        actions: ['ecs:RunTask'],
-        resources: [task.taskDefinitionArn],
-        conditions: { ArnEquals: { 'ecs:cluster': cluster.clusterArn } },
-      }),
-    );
-    startFn.addToRolePolicy(
-      new PolicyStatement({
-        actions: ['iam:PassRole'],
-        resources: [task.taskRole.roleArn, task.obtainExecutionRole().roleArn],
-      }),
-    );
-    // Hourly, so queued episodes start soon after one another; new episodes arrive with the
-    // daily import (15:17 UTC) and start at 16:17.
-    new Rule(this, 'Hourly', {
-      description: 'Transcribe new Doughboys episodes for early scores, one at a time',
-      schedule: Schedule.cron({ minute: '17' }),
-      targets: [new LambdaFunction(startFn)],
-    });
-
     // --- When a transcript lands: Claude reads the scores. ---
     const readFn = new NodejsFunction(this, 'ReadFunction', {
       ...defaults,
       entry: entry('apps/api/src/earlyReadLambda.ts'),
-      // Claude reads up to ~3 hours of transcript; give it room.
-      timeout: Duration.minutes(10),
+      // Claude reads up to ~3.5 hours of transcript (streamed); the most Lambda allows.
+      timeout: Duration.minutes(15),
       memorySize: 1024,
       retryAttempts: 1,
       environment: {
@@ -185,6 +141,55 @@ export class EarlyScores extends Construct {
       }),
     );
 
+    // --- Hourly: queue new, unscored episodes; start the next one when none is running. ---
+    const startFn = new NodejsFunction(this, 'StartFunction', {
+      ...defaults,
+      entry: entry('apps/api/src/earlyStartLambda.ts'),
+      timeout: Duration.minutes(2),
+      environment: {
+        ...defaults.environment,
+        EARLY_TABLE: table.tableName,
+        ECS_CLUSTER: cluster.clusterArn,
+        ECS_TASK_DEFINITION: task.taskDefinitionArn,
+        ECS_CONTAINER: container.containerName,
+        ECS_SUBNETS: vpc.publicSubnets.map((subnet) => subnet.subnetId).join(','),
+        ECS_SECURITY_GROUP: securityGroup.securityGroupId,
+        EARLY_AUDIO_CAP_HOURS: String(props.capHours),
+        // To read a saved transcript again instead of transcribing again after a failure.
+        TRANSCRIPTS_BUCKET: bucket.bucketName,
+        READ_FUNCTION: readFn.functionName,
+        // One at a time: fits any account's Fargate allowance and keeps surprises small.
+        EARLY_MAX_RUNNING: '1',
+        ...alerts,
+      },
+      logGroup: logs('StartLogs'),
+    });
+    props.episodes.grantReadData(startFn);
+    table.grantReadWriteData(startFn);
+    bucket.grantRead(startFn, 'transcripts/*');
+    readFn.grantInvoke(startFn);
+    // Only this task definition, only in this cluster, and only its two roles.
+    startFn.addToRolePolicy(
+      new PolicyStatement({
+        actions: ['ecs:RunTask'],
+        resources: [task.taskDefinitionArn],
+        conditions: { ArnEquals: { 'ecs:cluster': cluster.clusterArn } },
+      }),
+    );
+    startFn.addToRolePolicy(
+      new PolicyStatement({
+        actions: ['iam:PassRole'],
+        resources: [task.taskRole.roleArn, task.obtainExecutionRole().roleArn],
+      }),
+    );
+    // Hourly, so queued episodes start soon after one another; new episodes arrive with the
+    // daily import (15:17 UTC) and start at 16:17.
+    new Rule(this, 'Hourly', {
+      description: 'Transcribe new Doughboys episodes for early scores, one at a time',
+      schedule: Schedule.cron({ minute: '17' }),
+      targets: [new LambdaFunction(startFn)],
+    });
+
     if (props.alertsTopic) {
       props.alertsTopic.grantPublish(startFn);
       props.alertsTopic.grantPublish(readFn);
@@ -195,6 +200,10 @@ export class EarlyScores extends Construct {
     props.apiFn.addEnvironment('EARLY_SCORES_PUBLIC', String(props.public));
     table.grantReadData(props.apiFn);
 
+    new CfnOutput(this, 'ReadFunctionName', {
+      value: readFn.functionName,
+      description: 'Invoke with {"slugs": ["…"]} to read saved transcripts again',
+    });
     new CfnOutput(this, 'StartFunctionName', {
       value: startFn.functionName,
       description: 'Invoke with {"numbers": ["561"]} to queue a test run on past episodes',

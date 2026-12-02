@@ -20,10 +20,12 @@ Transcribe new episodes ourselves with open-source Whisper, then have Claude rea
    weeks) and starts the next one when none is running: one at a time.
 2. **Fargate Spot task** (4 vCPU, 8 GB) runs `transcriber/`: downloads the MP3 linked from
    the official feed and transcribes it with faster-whisper's `small.en` model (baked into the
-   image) on CPU, ~3x faster than real time, then saves the transcript to S3.
+   image) on CPU, ~3x faster than real time, in ~20-minute pieces cut at pauses (whole-file
+   feature extraction needed 10.5 GB for a 3-hour episode), then saves the transcript to S3.
 3. **S3 event → reader Lambda**: Claude (structured outputs) reads the timestamped transcript
    and returns each person's score, unit, order and timestamp. Saved to the EarlyScores table;
-   the owner gets an email.
+   the owner gets an email. Failures are recorded and emailed; if a transcript exists, a
+   retry only re-runs this step (never a second transcription).
 4. **The API** adds them to episodes the wiki hasn't scored, labelled "Early scores", only when
    `EARLY_SCORES_PUBLIC` is on. Once the wiki has an episode, its scores win; the audio only
    adds people the wiki doesn't list (often the producers in the room), marked "From the

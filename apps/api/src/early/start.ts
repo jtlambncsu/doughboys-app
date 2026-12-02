@@ -1,13 +1,23 @@
-import { chainSlug } from '@doughboys-app/shared';
 import type { FeedSource } from '../feed/feed.js';
 import type { EpisodeStore } from '../stores/types.js';
-import type { Alerts, EarlyRecord, EarlyStore, TranscriptionRunner } from './types.js';
+import {
+  transcriptKey,
+  type Alerts,
+  type EarlyRecord,
+  type EarlyStore,
+  type ReadTrigger,
+  type TranscriptionRunner,
+  type TranscriptSource,
+} from './types.js';
 
 /** Only recent episodes are picked up on their own; older ones need an explicit test run. */
 const RECENT_DAYS = 21;
 /** A transcription still "running" after this long is assumed lost (e.g. a Spot interruption). */
 const STALE_MS = 6 * 60 * 60 * 1000;
 const MAX_ATTEMPTS = 3;
+/** Reading from a saved transcript, for when Claude's step failed or never finished. */
+const MAX_READS = 2;
+const READ_STALE_MS = 60 * 60 * 1000;
 /** Assumed length when the feed doesn't say: the long end of a real episode. */
 const DEFAULT_MINUTES = 200;
 
@@ -17,6 +27,8 @@ export interface StartDeps {
   early: EarlyStore;
   runner: TranscriptionRunner;
   alerts: Alerts;
+  transcripts: Pick<TranscriptSource, 'exists'>;
+  reader: ReadTrigger;
 }
 
 export interface StartOptions {
@@ -34,6 +46,8 @@ export interface StartOptions {
 export interface StartResult {
   queued: string[];
   started: string[];
+  /** Transcribed already; only the reading step was run again. */
+  reread: string[];
   skipped: { slug: string; reason: string }[];
 }
 
@@ -52,7 +66,7 @@ export async function startTranscriptions(
   deps: StartDeps,
   { capMinutes, maxRunning = 1, numbers, force = false, now = new Date() }: StartOptions,
 ): Promise<StartResult> {
-  const result: StartResult = { queued: [], started: [], skipped: [] };
+  const result: StartResult = { queued: [], started: [], reread: [], skipped: [] };
   const skip = (slug: string, reason: string) => result.skipped.push({ slug, reason });
 
   // --- Queue what needs doing. ---
@@ -71,7 +85,8 @@ export async function startTranscriptions(
   const records = new Map((await deps.early.all()).map((r) => [r.slug, r]));
   for (const episode of wanted) {
     const existing = records.get(episode.slug);
-    if (existing && !(numbers && force && existing.status !== 'transcribing')) continue;
+    const busy = existing?.status === 'transcribing' && isFresh(existing, now);
+    if (existing && !(numbers && force && !busy)) continue;
     const item = feed.get(episode.number ?? '');
     if (!item?.audioUrl) {
       skip(episode.slug, 'no audio in the feed');
@@ -88,6 +103,54 @@ export async function startTranscriptions(
     await deps.early.put(record);
     records.set(record.slug, record);
     result.queued.push(record.slug);
+  }
+
+  // --- Lost or failed after transcribing? Read the saved transcript again; never re-transcribe.
+  for (const record of [...records.values()]) {
+    const lostTranscribing = record.status === 'transcribing' && !isFresh(record, now);
+    const lostReading =
+      record.status === 'reading' && now.getTime() - Date.parse(record.startedAt) > READ_STALE_MS;
+    if (!(lostTranscribing || lostReading || record.status === 'read_failed')) continue;
+    if ((record.readAttempts ?? 0) >= MAX_READS) continue;
+    if (!(await deps.transcripts.exists(transcriptKey(record.slug)))) continue;
+    await deps.reader.reread(record.slug);
+    const updated: EarlyRecord = {
+      ...record,
+      status: 'reading',
+      readAttempts: (record.readAttempts ?? 0) + 1,
+      startedAt: now.toISOString(),
+    };
+    await deps.early.put(updated);
+    records.set(record.slug, updated);
+    result.reread.push(record.slug);
+  }
+
+  // --- Out of attempts with nothing saved: give up, and say so. ---
+  const gaveUp: string[] = [];
+  for (const record of [...records.values()]) {
+    if (record.status !== 'transcribing' || isFresh(record, now)) continue;
+    if (record.attempts < MAX_ATTEMPTS) continue;
+    if (await deps.transcripts.exists(transcriptKey(record.slug))) continue;
+    const failed: EarlyRecord = {
+      ...record,
+      status: 'transcribe_failed',
+      error: `Transcription didn't finish after ${record.attempts} attempts`,
+    };
+    await deps.early.put(failed);
+    records.set(record.slug, failed);
+    gaveUp.push(record.slug);
+  }
+  if (gaveUp.length) {
+    await deps.alerts.send(
+      'Doughboys App: early scores gave up on an episode',
+      [
+        `Transcription didn't finish after ${MAX_ATTEMPTS} attempts for:`,
+        ...gaveUp.map((slug) => `- ${slug}`),
+        '',
+        'See the transcriber logs (docs/DEPLOYMENT.md, "Early scores"). After a fix, queue them',
+        'again with a forced test run of their episode numbers.',
+      ].join('\n'),
+    );
   }
 
   // --- Start queued ones (and retry lost ones) while there's room. ---
@@ -121,7 +184,7 @@ export async function startTranscriptions(
       await deps.runner.start({
         slug: record.slug,
         audioUrl: record.audioUrl,
-        outputKey: `transcripts/${chainSlug(record.slug)}.json`,
+        outputKey: transcriptKey(record.slug),
       });
     } catch (error) {
       // Couldn't start (e.g. no Spot capacity right now): give the minutes back, try later.

@@ -1,11 +1,21 @@
 import { z } from 'zod';
-import type { EarlyRating } from '@doughboys-app/shared';
+import { chainSlug, type EarlyRating } from '@doughboys-app/shared';
 
 /**
  * Early scores (ADR 0016): an episode's audio is transcribed by Whisper on a Fargate Spot
  * task, then Claude reads the transcript for each person's fork score.
  */
-export type EarlyStatus = 'queued' | 'transcribing' | 'done' | 'no_scores';
+export type EarlyStatus =
+  | 'queued'
+  | 'transcribing'
+  /** Transcribed; Claude is reading the scores (again). */
+  | 'reading'
+  | 'done'
+  | 'no_scores'
+  /** Claude couldn't read the transcript; see `error`. Not retried on its own after twice. */
+  | 'read_failed'
+  /** Transcription never finished after every attempt. Re-queue with a forced test run. */
+  | 'transcribe_failed';
 
 /** One episode's progress and result. */
 export interface EarlyRecord {
@@ -19,6 +29,10 @@ export interface EarlyRecord {
   audioMinutes: number;
   /** The MP3 to transcribe (from the podcast feed). */
   audioUrl?: string;
+  /** Times the scores were re-read from an existing transcript. */
+  readAttempts?: number;
+  /** Why reading failed, for the owner. */
+  error?: string;
   ratings?: EarlyRating[];
   /** When Claude read the transcript (ISO). */
   readAt?: string;
@@ -57,7 +71,17 @@ export type Transcript = z.infer<typeof transcriptSchema>;
 
 export interface TranscriptSource {
   get(key: string): Promise<Transcript>;
+  /** Whether a transcript was saved (so a lost step needn't transcribe again). */
+  exists(key: string): Promise<boolean>;
 }
+
+/** Re-runs the reading step for an episode whose transcript already exists. */
+export interface ReadTrigger {
+  reread(slug: string): Promise<void>;
+}
+
+/** Where an episode's transcript lives in S3. */
+export const transcriptKey = (slug: string) => `transcripts/${chainSlug(slug)}.json`;
 
 /** Reads each person's verdict from a transcript (Claude in AWS, a fake in tests). */
 export interface ScoreReader {

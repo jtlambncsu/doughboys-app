@@ -1,9 +1,11 @@
 import { ECSClient, RunTaskCommand } from '@aws-sdk/client-ecs';
-import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { InvokeCommand, LambdaClient } from '@aws-sdk/client-lambda';
+import { GetObjectCommand, HeadObjectCommand, NotFound, S3Client } from '@aws-sdk/client-s3';
 import { PublishCommand, SNSClient } from '@aws-sdk/client-sns';
 import {
   transcriptSchema,
   type Alerts,
+  type ReadTrigger,
   type TranscriptionRunner,
   type TranscriptSource,
 } from './types.js';
@@ -20,6 +22,34 @@ export class S3TranscriptSource implements TranscriptSource {
     const body = await result.Body?.transformToString();
     if (!body) throw new Error(`Empty transcript ${key}`);
     return transcriptSchema.parse(JSON.parse(body));
+  }
+
+  async exists(key: string) {
+    try {
+      await this.client.send(new HeadObjectCommand({ Bucket: this.bucket, Key: key }));
+      return true;
+    } catch (error) {
+      if (error instanceof NotFound) return false;
+      throw error;
+    }
+  }
+}
+
+/** Runs the reading Lambda again for an episode, without waiting for it. */
+export class LambdaReadTrigger implements ReadTrigger {
+  constructor(
+    private readonly functionName: string,
+    private readonly client = new LambdaClient({}),
+  ) {}
+
+  async reread(slug: string) {
+    await this.client.send(
+      new InvokeCommand({
+        FunctionName: this.functionName,
+        InvocationType: 'Event',
+        Payload: JSON.stringify({ slugs: [slug] }),
+      }),
+    );
   }
 }
 

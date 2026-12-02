@@ -24,6 +24,9 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      - name: Transcriber tests (Python, standard library only)
+        run: python3 -m unittest test_pieces
+        working-directory: transcriber
       - run: npm run build
 
   # Deploys the API to AWS on every push to main once checks pass.

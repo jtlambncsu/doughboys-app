@@ -340,6 +340,9 @@ describe('early scores from audio (ADR 0016)', () => {
     expect(policies).toContain('ecs:RunTask');
     expect(policies).toContain('ecs:cluster');
     expect(policies).toContain('iam:PassRole');
+    // Re-reads saved transcripts instead of transcribing again.
+    expect(policies).toContain('lambda:InvokeFunction');
+    expect(policies).toContain('s3:GetObject');
     expect(policies).not.toContain('ssm:');
     template.hasResourceProperties('AWS::Lambda::Function', {
       Environment: {
