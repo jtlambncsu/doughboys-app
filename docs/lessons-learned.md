@@ -290,3 +290,21 @@ interruption and transcribed again (and again).
 
 **Lesson:** test with the extremes, not the typical case: the longest episode, not the median.
 And make every failure loud and recorded, especially when a retry costs money.
+
+## The audio was right and the wiki parser was wrong
+
+**Symptom:** An early-scores test run on Panera 5 scored 0 of 3: the audio heard Nick 2,
+Mitch 3.75 and David Wain 2; the app's wiki data said 1, 2.75 and 2.5.
+
+**Cause:** That episode's wiki table has two score columns, "Salad Stuffer rating" and
+"overall rating". The parser deliberately ignores column names (merged cells shift columns),
+so it took the first cell that looked like a score: the menu item's. A scan of all 1,087 pages
+found 6 tables like this; in every one, the last score column is the one that counts, and the
+wiki's own episode averages agree with it (Panera 5's 2.58 = (2 + 3.75 + 2) / 3).
+
+**Fix:** When a row has several score cells, use the last; keep the others out of "ordered".
+Checked against the whole wiki: exactly those 6 pages changed, all now matching the wiki's
+averages.
+
+**Lesson:** An independent second source (here, the audio) is a great test of the first. When
+a check fails, find out which side is wrong before "fixing" the new one.

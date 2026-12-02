@@ -56,6 +56,10 @@ const SCORE = /-?\d[\d.½¼¾]*\s*(forks?|spoons?)\b/i;
  * Reads the "Fork rating" table. Columns shift when a cell spans rows (one person's orders
  * shared with another), so instead of trusting column names this takes the first cell as the
  * person, the cell that reads like "N forks" as the rating, and any bullet lists as orders.
+ *
+ * A few tables score a menu item and the chain in separate columns ("Salad Stuffer rating",
+ * then "overall rating"; or "adjusted"). In every such page (6 of ~1,100 in Dec 2026) the last
+ * score column is the one that counts, so that's the one used.
  */
 function parseRatingRows(rows: Row[]): Rating[] {
   const ratings: Rating[] = [];
@@ -63,7 +67,8 @@ function parseRatingRows(rows: Row[]): Rating[] {
     const cells = Object.values(row).map((cell) => (cell.text ?? '').trim());
     const [person, ...rest] = cells;
     if (!person || /^shared$/i.test(person)) continue;
-    const raw = rest.find((cell) => SCORE.test(cell)) ?? rest.at(-1) ?? '';
+    const scored = rest.filter((cell) => SCORE.test(cell));
+    const raw = scored.at(-1) ?? rest.at(-1) ?? '';
     // A cell can hold several scores ("* 4 forks * 3 dinner plates"); forks/spoons come first.
     const score = SCORE.exec(raw);
     ratings.push({
@@ -71,7 +76,7 @@ function parseRatingRows(rows: Row[]): Rating[] {
       forks: parseForks(score?.[0] ?? raw),
       unit: /spoon/i.test(score?.[1] ?? '') ? 'spoons' : 'forks',
       raw,
-      ordered: rest.filter((cell) => cell !== raw).flatMap(splitOrders),
+      ordered: rest.filter((cell) => cell !== raw && !scored.includes(cell)).flatMap(splitOrders),
     });
   }
   return ratings;

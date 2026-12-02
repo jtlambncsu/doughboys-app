@@ -78,6 +78,22 @@ describe('parseEpisodePage', () => {
   });
 });
 
+describe('tables with more than one score column', () => {
+  it("uses the overall score, not the menu item's", () => {
+    const episode = parseEpisodePage('Panera 5 with David Wain', fixture('panera-5.wiki'));
+    expect(episode?.ratings.map((r) => [r.person, r.forks])).toEqual([
+      ['Nick Wiger', 2],
+      ['Mike Mitchell', 3.75],
+      ['David Wain', 2],
+      ['Amelia Marino', null],
+    ]);
+    expect(episode?.ratings[0]!.ordered).toEqual([
+      'Caesar Salad Stuffer',
+      'Fuji Apple Chicken Salad Stuffer',
+    ]);
+  });
+});
+
 describe('parseRestaurantsPage', () => {
   it('maps episode pages to restaurants', () => {
     const map = parseRestaurantsPage(fixture('restaurants.wiki'));
