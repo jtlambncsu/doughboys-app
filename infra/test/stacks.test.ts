@@ -353,6 +353,7 @@ describe('early scores from audio (ADR 0016)', () => {
       }),
     );
     expect(policies).toContain('ecs:RunTask');
+    expect(policies).toContain('ecs:DescribeTasks');
     expect(policies).toContain('ecs:cluster');
     expect(policies).toContain('iam:PassRole');
     // Re-reads saved transcripts instead of transcribing again.

@@ -20,6 +20,7 @@ import urllib.request
 from faster_whisper import WhisperModel, decode_audio
 from faster_whisper.vad import VadOptions, get_speech_timestamps
 
+from checks import check_download
 from pieces import SAMPLE_RATE, cut_points
 
 USER_AGENT = "doughboys-app-transcriber/0.1 (unofficial fan app; https://www.doughboysapp.com)"
@@ -37,8 +38,11 @@ def log(message):
 def download(url, path):
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(request, timeout=120) as response, open(path, "wb") as out:
+        content_type = response.headers.get("Content-Type")
         shutil.copyfileobj(response, out, length=1024 * 1024)
-    log(f"downloaded {os.path.getsize(path) / 1e6:.0f} MB")
+    # A web page or an error message would be "transcribed" as nothing: refuse it instead.
+    check_download(content_type, os.path.getsize(path))
+    log(f"downloaded {os.path.getsize(path) / 1e6:.0f} MB ({content_type})")
 
 
 def transcribe(model_path, audio_path):

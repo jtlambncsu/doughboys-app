@@ -46,7 +46,7 @@ conventions; when in doubt, do what Puzzle Log does.
 ## Conventions
 
 - Before pushing: `npm run format && npm run lint && npm run typecheck && npm test && npm run build`
-  (and `python3 -m unittest test_pieces` in `transcriber/` if you touched it).
+  (and `python3 -m unittest test_pieces test_checks` in `transcriber/` if you touched it).
 - Add shadcn components from `apps/web` with `npx shadcn@latest add <name>`; don't hand-write
   them. Files in `src/components/ui` are generated code.
 - Web tests render the app with `renderApp(path)` and fake the API with MSW

@@ -11,7 +11,7 @@ RUN HF_HUB_DISABLE_XET=1 python -c \
     "from faster_whisper import download_model; download_model('small.en', output_dir='/models/small.en')"
 ENV WHISPER_MODEL=/models/small.en
 
-COPY pieces.py transcribe.py ./
+COPY checks.py pieces.py transcribe.py ./
 
 # Never run as root, and never run forever: a stuck task stops itself after 4 hours.
 USER nobody

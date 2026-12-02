@@ -3,6 +3,7 @@ import type {
   EarlyRecord,
   EarlyStore,
   ReadTrigger,
+  TaskState,
   Transcript,
   TranscriptionRunner,
   TranscriptSource,
@@ -40,12 +41,18 @@ export class FakeRunner implements TranscriptionRunner {
   readonly jobs: Parameters<TranscriptionRunner['start']>[0][] = [];
   /** Set to make the next start fail (e.g. ECS out of capacity). */
   failNext = false;
+  /** What check() reports, by task ARN; unknown tasks are still running. */
+  readonly states = new Map<string, Omit<TaskState, 'arn'>>();
   async start(job: Parameters<TranscriptionRunner['start']>[0]) {
     if (this.failNext) {
       this.failNext = false;
       throw new Error('ECS said no');
     }
     this.jobs.push(job);
+    return { taskArn: `task-${this.jobs.length}` };
+  }
+  async check(taskArns: string[]) {
+    return taskArns.map((arn) => ({ arn, stopped: false, started: true, ...this.states.get(arn) }));
   }
 }
 

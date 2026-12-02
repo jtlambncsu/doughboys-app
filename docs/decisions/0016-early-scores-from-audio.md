@@ -60,6 +60,12 @@ covers emails a scorecard per episode (people found, exact matches).
 - We download each episode once, like a podcast app would. Only scores are shown, never audio
   or transcripts. Worth mentioning to the show if they ask.
 - Dependencies are pinned: PyAV 16 broke faster-whisper 1.2.1 (see lessons learned).
+- Guards learned from the Blank Check app's port of this pipeline: only audio links are
+  transcribed (the feed's enclosure type; the transcriber refuses `text/*` and tiny files), a
+  near-empty transcript is never sent to Claude, and the hourly starter checks each task with
+  `ecs:DescribeTasks`. A task that stopped without a transcript is retried at once (on regular
+  Fargate if Spot was the problem), and if its container never started, its minutes go back
+  to the monthly cap.
 
 ## Explaining it in an interview
 

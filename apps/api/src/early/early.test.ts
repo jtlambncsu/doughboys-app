@@ -69,12 +69,15 @@ describe('startTranscriptions', () => {
         slug: 'Episode 570 with Someone',
         audioUrl: 'https://audio.example/570.mp3',
         outputKey: 'transcripts/episode-570-with-someone.json',
+        capacity: 'spot',
       },
     ]);
     expect(await deps.early.get('Episode 570 with Someone')).toMatchObject({
       status: 'transcribing',
       attempts: 1,
       audioMinutes: 150,
+      taskArn: 'task-1',
+      claimedMonth: '2026-11',
     });
     expect((await deps.early.get('Episode 569 with Someone'))?.status).toBe('queued');
     expect(deps.early.usage.get('2026-11')).toBe(150);
@@ -106,6 +109,57 @@ describe('startTranscriptions', () => {
     expect(deps.runner.jobs).toHaveLength(0);
     expect(deps.alerts.sent[0]!.subject).toMatch(/paused for the month/);
     expect((await deps.early.get('Episode 570 with Someone'))?.status).toBe('queued');
+  });
+
+  it('notices a Spot task that never started: minutes back, retried now on regular capacity', async () => {
+    const deps = setup([episode('570', '2026-11-19')], [feedItem('570', 150)]);
+    await startTranscriptions(deps, { capMinutes: 2400, now: NOW });
+    deps.runner.states.set('task-1', { stopped: true, started: false, reason: 'SpotInterruption' });
+
+    const soon = new Date(NOW.getTime() + 3_600_000); // the next hourly run
+    const result = await startTranscriptions(deps, { capMinutes: 2400, now: soon });
+
+    expect(result.lost).toEqual(['Episode 570 with Someone']);
+    expect(result.started).toEqual(['Episode 570 with Someone']);
+    expect(deps.runner.jobs.at(-1)!.capacity).toBe('regular');
+    expect(deps.early.usage.get('2026-11')).toBe(150); // given back, then claimed again
+    expect(await deps.early.get('Episode 570 with Someone')).toMatchObject({
+      status: 'transcribing',
+      attempts: 2,
+      taskArn: 'task-2',
+      error: 'Transcription stopped early: SpotInterruption',
+    });
+  });
+
+  it('retries a task that died partway without giving its minutes back', async () => {
+    const deps = setup([episode('570', '2026-11-19')], [feedItem('570', 150)]);
+    await startTranscriptions(deps, { capMinutes: 2400, now: NOW });
+    deps.runner.states.set('task-1', { stopped: true, started: true, reason: 'OutOfMemoryError' });
+
+    await startTranscriptions(deps, { capMinutes: 2400, now: new Date(NOW.getTime() + 3_600_000) });
+
+    expect(deps.runner.jobs.at(-1)!.capacity).toBe('spot'); // not a Spot problem
+    expect(deps.early.usage.get('2026-11')).toBe(300); // the first run's time was spent
+  });
+
+  it('leaves a task that finished alone (its transcript is being read)', async () => {
+    const deps = setup([episode('570', '2026-11-19')], [feedItem('570', 150)]);
+    await startTranscriptions(deps, { capMinutes: 2400, now: NOW });
+    deps.runner.states.set('task-1', { stopped: true, started: true, reason: 'exit code 0' });
+    deps.transcripts.saved.set('transcripts/episode-570-with-someone.json', {
+      slug: 'Episode 570 with Someone',
+      model: 'small.en',
+      duration: 9000,
+      segments: [],
+    });
+
+    const result = await startTranscriptions(deps, {
+      capMinutes: 2400,
+      now: new Date(NOW.getTime() + 3_600_000),
+    });
+
+    expect(result.lost).toEqual([]);
+    expect(deps.runner.jobs).toHaveLength(1);
   });
 
   it('gives the minutes back when a task cannot start, and tries again later', async () => {
@@ -228,7 +282,15 @@ const transcript: Transcript = {
   slug: 'Episode 561 with Andrea Jin',
   model: 'small.en',
   duration: 7000,
-  segments: [{ start: 6000, end: 6005, text: "I'm giving it three forks and a tine." }],
+  segments: [
+    // About an episode's worth of chatter (the reader skips near-empty transcripts).
+    ...Array.from({ length: 250 }, (_, i) => ({
+      start: i * 20,
+      end: i * 20 + 5,
+      text: 'we talk about food here',
+    })),
+    { start: 6000, end: 6005, text: "I'm giving it three forks and a tine." },
+  ],
 };
 
 const reader = (ratings: EarlyRating[]): ScoreReader => ({ read: async () => ratings });
@@ -336,6 +398,50 @@ describe('readScoresOrRecordFailure', () => {
       'Doughboys App early scores failed: Episode 561 with Andrea Jin',
     );
     expect(deps.alerts.sent[0]!.message).toContain('try reading it once more');
+  });
+});
+
+describe('near-empty transcripts', () => {
+  it('are not sent to Claude, and the reason is recorded', async () => {
+    let asked = false;
+    const deps = {
+      ...setup(
+        [episode('561', '2026-11-19', { slug: transcript.slug, title: transcript.slug })],
+        [],
+      ),
+      transcripts: {
+        get: async () => ({
+          ...transcript,
+          duration: 30,
+          segments: [{ start: 0, end: 5, text: 'Not found' }],
+        }),
+        exists: async () => true,
+      },
+      reader: {
+        read: async () => {
+          asked = true;
+          return [];
+        },
+      },
+    };
+    await deps.early.put({
+      slug: transcript.slug,
+      status: 'reading',
+      attempts: 1,
+      startedAt: NOW.toISOString(),
+      audioMinutes: 117,
+    });
+
+    const result = await readScoresOrRecordFailure(
+      deps,
+      'transcripts/episode-561-with-andrea-jin.json',
+    );
+
+    expect(asked).toBe(false);
+    expect(result).toMatchObject({
+      error: expect.stringMatching(/only 2 words .*probably not the episode/),
+    });
+    expect((await deps.early.get(transcript.slug))?.status).toBe('read_failed');
   });
 });
 

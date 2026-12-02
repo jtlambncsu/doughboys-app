@@ -1,5 +1,5 @@
 import { ConditionalCheckFailedException, DynamoDBClient } from '@aws-sdk/client-dynamodb';
-import { ECSClient, RunTaskCommand } from '@aws-sdk/client-ecs';
+import { DescribeTasksCommand, ECSClient, RunTaskCommand } from '@aws-sdk/client-ecs';
 import { InvokeCommand, LambdaClient } from '@aws-sdk/client-lambda';
 import { HeadObjectCommand, NotFound, S3Client } from '@aws-sdk/client-s3';
 import { DynamoDBDocumentClient, ScanCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
@@ -97,11 +97,14 @@ describe('EcsTranscriptionRunner', () => {
 
   it('starts a Fargate Spot task with the episode in its environment', async () => {
     ecs.on(RunTaskCommand).resolves({ tasks: [{ taskArn: 'arn' }], failures: [] });
-    await runner().start({
-      slug: 'Ep',
-      audioUrl: 'https://a/b.mp3',
-      outputKey: 'transcripts/ep.json',
-    });
+    expect(
+      await runner().start({
+        slug: 'Ep',
+        audioUrl: 'https://a/b.mp3',
+        outputKey: 'transcripts/ep.json',
+        capacity: 'spot',
+      }),
+    ).toEqual({ taskArn: 'arn' });
     expect(ecs.commandCalls(RunTaskCommand)[0]!.args[0].input).toMatchObject({
       capacityProviderStrategy: [{ capacityProvider: 'FARGATE_SPOT', weight: 1 }],
       networkConfiguration: {
@@ -122,10 +125,50 @@ describe('EcsTranscriptionRunner', () => {
     });
   });
 
+  it('uses regular Fargate when asked', async () => {
+    ecs.on(RunTaskCommand).resolves({ tasks: [{ taskArn: 'arn' }], failures: [] });
+    await runner().start({ slug: 'Ep', audioUrl: 'u', outputKey: 'k', capacity: 'regular' });
+    expect(ecs.commandCalls(RunTaskCommand)[0]!.args[0].input.capacityProviderStrategy).toEqual([
+      { capacityProvider: 'FARGATE', weight: 1 },
+    ]);
+  });
+
+  it('reports which tasks stopped, whether they started, and why', async () => {
+    ecs.on(DescribeTasksCommand).resolves({
+      tasks: [
+        { taskArn: 'a', lastStatus: 'RUNNING', startedAt: new Date() },
+        {
+          taskArn: 'b',
+          lastStatus: 'STOPPED',
+          stopCode: 'SpotInterruption',
+          stoppedReason: 'Your Spot Task was interrupted.',
+        },
+        {
+          taskArn: 'c',
+          lastStatus: 'STOPPED',
+          startedAt: new Date(),
+          containers: [{ reason: 'OutOfMemoryError', exitCode: 137 }],
+        },
+      ],
+      failures: [{ arn: 'd', reason: 'MISSING' }],
+    });
+    expect(await runner().check(['a', 'b', 'c', 'd'])).toEqual([
+      { arn: 'a', stopped: false, started: true },
+      {
+        arn: 'b',
+        stopped: true,
+        started: false,
+        reason: 'SpotInterruption; Your Spot Task was interrupted.',
+      },
+      { arn: 'c', stopped: true, started: true, reason: 'OutOfMemoryError; exit code 137' },
+      { arn: 'd', stopped: true, started: true, reason: 'ECS no longer has this task (MISSING)' },
+    ]);
+  });
+
   it('fails loudly when ECS reports a failure', async () => {
     ecs.on(RunTaskCommand).resolves({ tasks: [], failures: [{ reason: 'RESOURCE:MEMORY' }] });
-    await expect(runner().start({ slug: 'Ep', audioUrl: 'u', outputKey: 'k' })).rejects.toThrow(
-      /RESOURCE:MEMORY/,
-    );
+    await expect(
+      runner().start({ slug: 'Ep', audioUrl: 'u', outputKey: 'k', capacity: 'spot' }),
+    ).rejects.toThrow(/RESOURCE:MEMORY/);
   });
 });

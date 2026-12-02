@@ -39,8 +39,17 @@ const scoreText = (r: EarlyRating) =>
  * the owner gets an email. For test runs on episodes the wiki already covers, the email
  * compares the two instead.
  */
+/** Fewer words than this isn't an episode (a 2-hour show has ~20,000); don't ask Claude. */
+export const MIN_TRANSCRIPT_WORDS = 1000;
+
 export async function readScores(deps: ReadDeps, key: string) {
   const transcript = await deps.transcripts.get(key);
+  const words = transcript.segments.reduce((n, s) => n + s.text.split(/\s+/).length, 0);
+  if (words < MIN_TRANSCRIPT_WORDS) {
+    throw new Error(
+      `The transcript has only ${words} words (${Math.round(transcript.duration / 60)} min of audio): probably not the episode's audio`,
+    );
+  }
   const episode = await deps.episodes.getEpisode(transcript.slug);
   if (!episode) throw new Error(`No episode ${transcript.slug} for transcript ${key}`);
 

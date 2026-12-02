@@ -31,6 +31,12 @@ export interface EarlyRecord {
   audioUrl?: string;
   /** Times the scores were re-read from an existing transcript. */
   readAttempts?: number;
+  /** The running transcription's ECS task, so the starter can check on it. */
+  taskArn?: string;
+  /** The month its minutes were claimed in, to give them back if the task never ran. */
+  claimedMonth?: string;
+  /** Spot (cheap, can be reclaimed) unless Spot already failed this episode. */
+  capacity?: 'spot' | 'regular';
   /** Why reading failed, for the owner. */
   error?: string;
   ratings?: EarlyRating[];
@@ -55,8 +61,23 @@ export interface EarlyStore {
 }
 
 /** Starts transcribing an episode (an ECS task in AWS). */
+export interface TaskState {
+  arn: string;
+  stopped: boolean;
+  /** Whether its container ever started (if not, it cost nothing). */
+  started: boolean;
+  reason?: string;
+}
+
 export interface TranscriptionRunner {
-  start(job: { slug: string; audioUrl: string; outputKey: string }): Promise<void>;
+  start(job: {
+    slug: string;
+    audioUrl: string;
+    outputKey: string;
+    capacity: 'spot' | 'regular';
+  }): Promise<{ taskArn: string }>;
+  /** How these tasks are doing. */
+  check(taskArns: string[]): Promise<TaskState[]>;
 }
 
 /** What the transcriber container writes to S3. */

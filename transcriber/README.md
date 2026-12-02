@@ -18,7 +18,7 @@ pieces keep memory around 3 GB for any length.
 ## Tests
 
 ```bash
-.venv/bin/python -m unittest test_pieces
+.venv/bin/python -m unittest test_pieces test_checks
 ```
 
 ## Running it locally

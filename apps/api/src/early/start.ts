@@ -48,6 +48,8 @@ export interface StartResult {
   started: string[];
   /** Transcribed already; only the reading step was run again. */
   reread: string[];
+  /** Transcriptions whose task stopped without a transcript; queued again. */
+  lost: string[];
   skipped: { slug: string; reason: string }[];
 }
 
@@ -66,7 +68,7 @@ export async function startTranscriptions(
   deps: StartDeps,
   { capMinutes, maxRunning = 1, numbers, force = false, now = new Date() }: StartOptions,
 ): Promise<StartResult> {
-  const result: StartResult = { queued: [], started: [], reread: [], skipped: [] };
+  const result: StartResult = { queued: [], started: [], reread: [], lost: [], skipped: [] };
   const skip = (slug: string, reason: string) => result.skipped.push({ slug, reason });
 
   // --- Queue what needs doing. ---
@@ -105,6 +107,33 @@ export async function startTranscriptions(
     result.queued.push(record.slug);
   }
 
+  // --- Ask ECS about running transcriptions. One that stopped without saving a transcript is
+  // queued again now instead of hours later: on regular capacity if Spot was the trouble, and
+  // with its minutes given back if its container never even started.
+  const gaveUp: string[] = [];
+  const watched = [...records.values()].filter((r) => r.status === 'transcribing' && r.taskArn);
+  const states = watched.length ? await deps.runner.check(watched.map((r) => r.taskArn!)) : [];
+  for (const state of states) {
+    const record = watched.find((r) => r.taskArn === state.arn);
+    if (!record || !state.stopped) continue;
+    if (await deps.transcripts.exists(transcriptKey(record.slug))) continue; // it finished
+    if (!state.started && record.claimedMonth) {
+      await deps.early.releaseMinutes(record.claimedMonth, record.audioMinutes);
+    }
+    const spotTrouble = !state.started || /spot|capacity|interrupt/i.test(state.reason ?? '');
+    const { taskArn: _taskArn, claimedMonth: _claimedMonth, ...rest } = record;
+    const updated: EarlyRecord = {
+      ...rest,
+      status: record.attempts >= MAX_ATTEMPTS ? 'transcribe_failed' : 'queued',
+      capacity: spotTrouble ? 'regular' : (record.capacity ?? 'spot'),
+      error: `Transcription stopped early: ${state.reason ?? 'no reason given'}`,
+    };
+    await deps.early.put(updated);
+    records.set(record.slug, updated);
+    if (updated.status === 'transcribe_failed') gaveUp.push(record.slug);
+    else result.lost.push(record.slug);
+  }
+
   // --- Lost or failed after transcribing? Read the saved transcript again; never re-transcribe.
   for (const record of [...records.values()]) {
     const lostTranscribing = record.status === 'transcribing' && !isFresh(record, now);
@@ -126,7 +155,6 @@ export async function startTranscriptions(
   }
 
   // --- Out of attempts with nothing saved: give up, and say so. ---
-  const gaveUp: string[] = [];
   for (const record of [...records.values()]) {
     if (record.status !== 'transcribing' || isFresh(record, now)) continue;
     if (record.attempts < MAX_ATTEMPTS) continue;
@@ -180,12 +208,14 @@ export async function startTranscriptions(
       capped.push(record.slug);
       continue;
     }
+    let taskArn: string;
     try {
-      await deps.runner.start({
+      ({ taskArn } = await deps.runner.start({
         slug: record.slug,
         audioUrl: record.audioUrl,
         outputKey: transcriptKey(record.slug),
-      });
+        capacity: record.capacity ?? 'spot',
+      }));
     } catch (error) {
       // Couldn't start (e.g. no Spot capacity right now): give the minutes back, try later.
       await deps.early.releaseMinutes(month, record.audioMinutes);
@@ -197,6 +227,8 @@ export async function startTranscriptions(
       status: 'transcribing',
       attempts: record.attempts + 1,
       startedAt: now.toISOString(),
+      taskArn,
+      claimedMonth: month,
     });
     running += 1;
     result.started.push(record.slug);

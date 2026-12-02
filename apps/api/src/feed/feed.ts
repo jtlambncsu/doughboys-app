@@ -20,6 +20,12 @@ export interface FeedEpisode {
   durationSeconds?: number;
 }
 
+/** An enclosure that's audio: by its declared type, or by its file name if it has no type. */
+export function isAudio(type: string | undefined, url: string) {
+  if (type) return /^audio\//i.test(type);
+  return /\.(mp3|m4a|aac|ogg|opus|wav)(\?|$)/i.test(url);
+}
+
 /** itunes:duration as seconds: "02:25:02", "45:10" or "8702". */
 export function durationSeconds(text: string): number | undefined {
   if (!/^\d+(:\d+){0,2}$/.test(text.trim())) return undefined;
@@ -82,8 +88,12 @@ export function parseFeed(xml: string): FeedEpisode[] {
     const synopsis = descriptionText(textOf(item.description));
     const reviewOf = synopsis?.match(/before a review of (.+?)[.!]/i)?.[1]?.trim();
     const enclosure = (Array.isArray(item.enclosure) ? item.enclosure[0] : item.enclosure) as
-      { '@_url'?: string } | undefined;
-    const audioUrl = enclosure?.['@_url'] ? decode(enclosure['@_url']) : undefined;
+      { '@_url'?: string; '@_type'?: string } | undefined;
+    // Only audio: a link to a web page would be "transcribed" as silence.
+    const audioUrl =
+      enclosure?.['@_url'] && isAudio(enclosure['@_type'], enclosure['@_url'])
+        ? decode(enclosure['@_url'])
+        : undefined;
     const seconds = durationSeconds(textOf(item['itunes:duration']));
     return [
       {

@@ -1,4 +1,4 @@
-import { CfnOutput, Duration, RemovalPolicy } from 'aws-cdk-lib';
+import { CfnOutput, Duration, RemovalPolicy, Stack } from 'aws-cdk-lib';
 import type { TableV2 } from 'aws-cdk-lib/aws-dynamodb';
 import { AttributeType, Billing, TableV2 as Table } from 'aws-cdk-lib/aws-dynamodb';
 import { Platform } from 'aws-cdk-lib/aws-ecr-assets';
@@ -174,6 +174,19 @@ export class EarlyScores extends Construct {
         actions: ['ecs:RunTask'],
         resources: [task.taskDefinitionArn],
         conditions: { ArnEquals: { 'ecs:cluster': cluster.clusterArn } },
+      }),
+    );
+    // To notice a task that stopped without saving a transcript (e.g. Spot reclaimed it).
+    startFn.addToRolePolicy(
+      new PolicyStatement({
+        actions: ['ecs:DescribeTasks'],
+        resources: [
+          Stack.of(this).formatArn({
+            service: 'ecs',
+            resource: 'task',
+            resourceName: `${cluster.clusterName}/*`,
+          }),
+        ],
       }),
     );
     startFn.addToRolePolicy(
