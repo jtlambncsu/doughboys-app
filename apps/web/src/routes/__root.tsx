@@ -6,7 +6,7 @@ import {
   type ErrorComponentProps,
 } from '@tanstack/react-router';
 import { useQueryErrorResetBoundary } from '@tanstack/react-query';
-import { CircleUser, Utensils } from 'lucide-react';
+import { CircleUser, LogIn, Utensils } from 'lucide-react';
 import { logosEnabled } from '@/lib/logos';
 import { useFan } from '@/auth/fan';
 import { ErrorState } from '@/components/ErrorState';
@@ -21,7 +21,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 });
 
 const navLink =
-  'rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground hover:text-foreground data-[status=active]:bg-accent data-[status=active]:text-foreground';
+  'shrink-0 whitespace-nowrap rounded-md px-2.5 sm:px-3 py-1.5 text-sm font-medium text-muted-foreground hover:text-foreground data-[status=active]:bg-accent data-[status=active]:text-foreground';
 
 /** "Sign in", or a link to your account once signed in. */
 function AccountLink() {
@@ -29,8 +29,14 @@ function AccountLink() {
   if (fan.status === 'loading') return null;
   if (fan.status === 'signedOut') {
     return (
-      <button type="button" className={navLink} onClick={fan.signIn}>
-        Sign in
+      <button
+        type="button"
+        className={navLink}
+        onClick={fan.signIn}
+        aria-label="Sign in"
+        title="Sign in"
+      >
+        <LogIn className="size-5" aria-hidden />
       </button>
     );
   }
@@ -58,12 +64,16 @@ function Shell({ children }: { children: React.ReactNode }) {
               </span>
             </span>
           </Link>
-          <nav aria-label="Main" className="flex gap-1">
+          {/* Swipes sideways on the narrowest phones rather than hiding a link. */}
+          <nav aria-label="Main" className="flex max-w-full gap-1 overflow-x-auto">
             <Link to="/" className={navLink} activeOptions={{ exact: true, includeSearch: false }}>
               Leaderboard
             </Link>
             <Link to="/episodes" className={navLink}>
               Episodes
+            </Link>
+            <Link to="/tournaments" className={navLink}>
+              Tournaments
             </Link>
             <AccountLink />
           </nav>

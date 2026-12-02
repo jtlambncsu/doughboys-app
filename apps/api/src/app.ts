@@ -3,6 +3,8 @@ import cors from 'cors';
 import { noUser, type ResolveUser } from './auth.js';
 import { createCatalog } from './catalog.js';
 import type { EarlyStore } from './early/types.js';
+import { InMemoryTournamentStore } from './tournaments/memory.js';
+import type { TournamentStore } from './tournaments/types.js';
 import { InMemoryChainStore } from './chains/memory.js';
 import type { ChainStore } from './chains/types.js';
 import {
@@ -43,6 +45,8 @@ export interface AppDeps {
    * public (EARLY_SCORES_PUBLIC); without it, episodes are served as the wiki has them.
    */
   earlyScores?: EarlyStore;
+  /** Tournament results read from the wiki (ADR 0017). */
+  tournamentStore?: TournamentStore;
   /** How long to reuse the episode list. Tests pass 0. */
   cacheMs?: number;
   clock?: () => Date;
@@ -59,6 +63,7 @@ export function createApp({
   resolveUser = noUser,
   allowedOrigins,
   earlyScores,
+  tournamentStore = new InMemoryTournamentStore(),
   cacheMs = 5 * 60 * 1000,
   clock = () => new Date(),
 }: AppDeps = {}) {
@@ -72,7 +77,14 @@ export function createApp({
     res.json({ status: 'ok' });
   });
 
-  const catalog = createCatalog(store, chainStore, ratingStore, cacheMs, earlyScores);
+  const catalog = createCatalog(
+    store,
+    chainStore,
+    ratingStore,
+    cacheMs,
+    earlyScores,
+    tournamentStore,
+  );
   app.use('/api', episodesRouter(store, catalog));
   app.use(
     '/api',

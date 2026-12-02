@@ -64,6 +64,14 @@ export class ApiStack extends Stack {
       removalPolicy: RemovalPolicy.RETAIN,
     });
 
+    // What Claude read from each March tournament episode (ADR 0017): competitors and winner.
+    // Re-creatable from the wiki, but it costs API calls, so it's kept like the chains table.
+    const tournaments = new TableV2(this, 'Tournaments', {
+      partitionKey: { name: 'slug', type: AttributeType.STRING },
+      billing: Billing.onDemand(),
+      removalPolicy: RemovalPolicy.RETAIN,
+    });
+
     // Created once by hand (docs/DEPLOYMENT.md), so the secret never passes through code,
     // CI or CloudFormation. Until it exists, imports still work; chains stay unclassified.
     const anthropicKey = StringParameter.fromSecureStringParameterAttributes(this, 'AnthropicKey', {
@@ -126,6 +134,7 @@ export class ApiStack extends Stack {
       environment: {
         EPISODES_TABLE: table.tableName,
         CHAINS_TABLE: chains.tableName,
+        TOURNAMENTS_TABLE: tournaments.tableName,
         NODE_OPTIONS: '--enable-source-maps',
       },
       bundling: { minify: true, sourceMap: true, externalModules: [] },
@@ -150,6 +159,7 @@ export class ApiStack extends Stack {
     });
     table.grantReadData(apiFn); // the API only reads
     chains.grantReadData(apiFn);
+    tournaments.grantReadData(apiFn);
     ratings.grantReadWriteData(apiFn);
     profiles.grantReadWriteData(apiFn);
     reports.grantReadWriteData(apiFn);
@@ -167,7 +177,8 @@ export class ApiStack extends Stack {
     const importFn = new NodejsFunction(this, 'ImportFunction', {
       ...shared,
       entry: repoPath('apps/api/src/importLambda.ts'),
-      timeout: Duration.minutes(10),
+      // Room for Claude to read up to 40 tournament pages on top of the usual import.
+      timeout: Duration.minutes(15),
       environment: { ...shared.environment, ANTHROPIC_KEY_PARAMETER },
       logGroup: new LogGroup(this, 'ImportLogs', {
         retention: RetentionDays.ONE_MONTH,
@@ -177,6 +188,7 @@ export class ApiStack extends Stack {
     // Reads too: it lists episodes to remove feed-only ones the wiki now covers.
     table.grantReadWriteData(importFn);
     chains.grantReadWriteData(importFn);
+    tournaments.grantReadWriteData(importFn);
     anthropicKey.grantRead(importFn);
 
     // Daily: new episodes appear in the podcast feed on release day, and fans fill in the

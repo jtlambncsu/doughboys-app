@@ -1,13 +1,17 @@
 import {
   averageForks,
   audienceScore,
+  chainSlug,
   episodesByChain,
   type AudienceScore,
   type ChainInfo,
   type EarlyScores,
   type EpisodeSummary,
+  type TournamentDetail,
 } from '@doughboys-app/shared';
 import type { EarlyStore } from './early/types.js';
+import { buildTournaments, type KnownChains } from './tournaments/build.js';
+import type { TournamentStore } from './tournaments/types.js';
 import { withOverrides } from './chains/overrides.js';
 import type { ChainStore } from './chains/types.js';
 import type { RatingStore } from './fans/types.js';
@@ -37,6 +41,7 @@ export function createCatalog(
   ratingStore: RatingStore,
   cacheMs: number,
   earlyStore?: EarlyStore,
+  tournamentStore?: TournamentStore,
 ) {
   // Episode data changes about once a day; fans' ratings change any time, so they're kept
   // briefly and cleared on every rating change in this container.
@@ -76,11 +81,29 @@ export function createCatalog(
     );
   }, cacheMs);
 
+  // Tournaments (ADR 0017), with competitors linked to the chains we know.
+  const tournaments = cached(async (): Promise<TournamentDetail[]> => {
+    const [list, info, stored] = await Promise.all([
+      episodes(),
+      chainInfo(),
+      tournamentStore ? tournamentStore.all() : [],
+    ]);
+    const known: KnownChains = new Map();
+    for (const episode of list) {
+      if (!episode.restaurant) continue;
+      known.set(chainSlug(episode.restaurant), {
+        domain: info.get(episode.restaurant)?.domain ?? null,
+      });
+    }
+    return buildTournaments(list, stored, known);
+  }, cacheMs);
+
   return {
     episodes,
     chainInfo,
     audience,
     early,
+    tournaments,
     /** The episodes that featured a chain, or undefined for an unknown slug. */
     async visits(slug: string) {
       return episodesByChain(await episodes()).get(slug);

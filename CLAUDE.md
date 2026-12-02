@@ -37,6 +37,8 @@ conventions; when in doubt, do what Puzzle Log does.
 - Early scores (ADR 0016): `transcriber/` (Python, faster-whisper) on Fargate Spot, then Claude
   reads the scores (`apps/api/src/early`). One at a time, monthly audio cap; shown only with
   `EARLY_SCORES_PUBLIC`. Test with the longest episodes, not typical ones.
+- Tournaments (ADR 0017): the list of March tournaments is in `packages/shared/src/tournaments.ts`
+  (add each new one); Claude reads match results during the import (`apps/api/src/tournaments`).
 - Ideas for later are in `docs/ROADMAP.md`.
 - Shared: Zod schemas and pure logic in `packages/shared` (consumed as TypeScript source).
 - Infra: AWS CDK in `infra/`, deployed by GitHub Actions on pushes to `main` using OIDC.

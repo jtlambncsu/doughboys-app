@@ -8,6 +8,7 @@ import {
 } from '@doughboys-app/shared';
 import type { Catalog } from '../catalog.js';
 import { samePerson } from '../early/compare.js';
+import { tournamentRecords } from '../tournaments/build.js';
 import type { EpisodeStore } from '../stores/types.js';
 
 export function episodesRouter(store: EpisodeStore, catalog: Catalog) {
@@ -66,9 +67,27 @@ export function episodesRouter(store: EpisodeStore, catalog: Catalog) {
     );
   });
 
+  // Tournaments (ADR 0017): the list without rounds, then one with everything.
+  router.get('/tournaments', async (_req, res) => {
+    res.json((await catalog.tournaments()).map(({ rounds: _rounds, ...summary }) => summary));
+  });
+
+  router.get('/tournaments/:slug', async (req, res) => {
+    const tournament = (await catalog.tournaments()).find((t) => t.slug === req.params.slug);
+    if (!tournament) {
+      res.status(404).json({ error: 'Tournament not found' });
+      return;
+    }
+    res.json(tournament);
+  });
+
   // One chain (by slug) with every episode that featured it, for its page.
   router.get('/chains/:slug', async (req, res) => {
-    const [episodes, info] = await Promise.all([list(), chainInfo()]);
+    const [episodes, info, tournaments] = await Promise.all([
+      list(),
+      chainInfo(),
+      catalog.tournaments(),
+    ]);
     const slug = req.params.slug;
     const visits = episodesByChain(episodes).get(slug);
     if (!visits) {
@@ -90,6 +109,8 @@ export function episodesRouter(store: EpisodeStore, catalog: Catalog) {
       ratedVisits: row?.ratedVisits ?? 0,
       episodes: full,
     };
+    const records = tournamentRecords(tournaments, slug);
+    if (records.length) detail.tournaments = records;
     res.json(detail);
   });
 

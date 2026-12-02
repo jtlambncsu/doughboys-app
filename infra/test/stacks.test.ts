@@ -16,6 +16,21 @@ describe('ApiStack', () => {
     });
   });
 
+  it('keeps tournament results, read by the import and only read by the API', () => {
+    template.hasResourceProperties('AWS::Lambda::Function', {
+      Environment: {
+        Variables: Match.objectLike({ TOURNAMENTS_TABLE: Match.anyValue() }),
+      },
+      Timeout: 900,
+    });
+    const apiPolicies = JSON.stringify(
+      template.findResources('AWS::IAM::Policy', {
+        Properties: { Roles: [{ Ref: Match.stringLikeRegexp('ApiFunction') }] },
+      }),
+    );
+    expect(apiPolicies).toContain('Tournaments');
+  });
+
   it('keeps classified chains in their own table', () => {
     template.hasResource('AWS::DynamoDB::GlobalTable', {
       Properties: Match.objectLike({ KeySchema: [{ AttributeName: 'name', KeyType: 'HASH' }] }),

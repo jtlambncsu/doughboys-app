@@ -190,6 +190,19 @@ aws events disable-rule --name "$RULE"   # enable-rule to turn it back on
 **Logs:** CloudWatch → Log groups: `…EarlyScoresTranscriberLogs…` (the transcription task),
 `…EarlyScoresStartLogs…` and `…EarlyScoresReadLogs…` (the Lambdas).
 
+### Tournaments (ADR 0017)
+
+The daily import has Claude read up to 40 tournament episodes per run, so the first fill takes
+about three runs. To fill it now, run the import three times (a few minutes each):
+
+```bash
+FN=$(aws cloudformation describe-stacks --stack-name DoughboysApi --query "Stacks[0].Outputs[?OutputKey=='ImportFunctionName'].OutputValue" --output text)
+aws lambda invoke --function-name "$FN" --cli-read-timeout 900 /dev/stdout
+```
+
+The output ends with `"tournaments":{"read":40,…,"waiting":…}`; repeat until `waiting` is 0.
+Each March, add the new tournament to `packages/shared/src/tournaments.ts`.
+
 ### 6. Check the live API
 
 ```bash

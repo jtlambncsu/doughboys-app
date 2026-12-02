@@ -1,7 +1,9 @@
-import { chainSlug, chainsInEpisodes, type Episode } from '@doughboys-app/shared';
+import { chainSlug, chainsInEpisodes, tournamentOf, type Episode } from '@doughboys-app/shared';
 import type { ChainClassifier, ChainStore } from '../chains/types.js';
 import { episodeFromFeed, type FeedSource } from '../feed/feed.js';
 import type { EpisodeStore } from '../stores/types.js';
+import { readTournamentPages, type TournamentPage } from '../tournaments/read.js';
+import type { MatchReader, TournamentStore } from '../tournaments/types.js';
 import type { WikiSource } from './client.js';
 import {
   normalizeTitle,
@@ -24,6 +26,14 @@ export interface ImportResult {
   /** Feed-only episodes removed because the wiki covers them now. */
   replacedFeedEpisodes: number;
   feedError?: string;
+  /** Tournament episodes Claude read this run, and how many are still to read (ADR 0017). */
+  tournaments?: { read: number; failed: number; waiting: number } | { error: string };
+}
+
+export interface TournamentDeps {
+  store: TournamentStore;
+  /** Omit without an Anthropic key: tournaments show their rounds, without results. */
+  reader?: MatchReader;
 }
 
 export interface ChainDeps {
@@ -42,6 +52,7 @@ export async function importFromWiki(
   store: EpisodeStore,
   chains?: ChainDeps,
   feed?: FeedSource,
+  tournaments?: TournamentDeps,
 ): Promise<ImportResult> {
   const restaurantsPage = await wiki.page('Restaurants');
   const restaurants = restaurantsPage
@@ -50,11 +61,21 @@ export async function importFromWiki(
 
   const episodes: Episode[] = [];
   const skipped: string[] = [];
+  const tournamentPages: TournamentPage[] = [];
   for await (const page of wiki.episodePages()) {
     const episode = parseEpisodePage(page.title, page.wikitext);
     if (!episode) {
       skipped.push(page.title);
       continue;
+    }
+    const tournament = tournamentOf(episode);
+    if (tournament) {
+      tournamentPages.push({
+        slug: episode.slug,
+        title: episode.title,
+        tournament,
+        wikitext: page.wikitext,
+      });
     }
     const entry = restaurants.get(normalizeTitle(page.title));
     episodes.push({
@@ -78,8 +99,18 @@ export async function importFromWiki(
   await store.putEpisodes(episodes);
   const stale = await removeReplacedFeedEpisodes(store, episodes);
   const classification = chains ? await classifyNewChains(episodes, chains) : { classified: 0 };
+  const tournamentResult = tournaments?.reader
+    ? await readTournamentPages(
+        { store: tournaments.store, reader: tournaments.reader },
+        tournamentPages,
+      ).catch((error: unknown) => {
+        console.error('Reading tournaments failed', error);
+        return { error: String(error) };
+      })
+    : undefined;
   return {
     ...classification,
+    ...(tournamentResult && { tournaments: tournamentResult }),
     episodes: episodes.length,
     withRatings: episodes.filter((e) => e.averageForks !== undefined).length,
     withRestaurant: episodes.filter((e) => e.restaurant).length,

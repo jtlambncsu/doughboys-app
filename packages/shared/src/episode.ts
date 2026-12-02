@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { earlyRatingSchema, earlyScoresSchema } from './earlyScores.js';
+import { tournamentRecordSchema } from './tournaments.js';
 
 /** One person's verdict at the end of an episode: what they ordered and their fork rating. */
 export const ratingSchema = z.object({
@@ -128,6 +129,8 @@ export const chainDetailSchema = z.object({
   visits: z.number(),
   ratedVisits: z.number(),
   episodes: z.array(episodeSchema),
+  /** How it did in the March tournaments it played in (ADR 0017). */
+  tournaments: z.array(tournamentRecordSchema).optional(),
 });
 // Fans' ratings for a chain come from their own endpoint (GET /api/chains/:slug/ratings).
 export type ChainDetail = z.infer<typeof chainDetailSchema>;

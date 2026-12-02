@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { ArrowDown, ArrowLeft, ArrowUp } from 'lucide-react';
-import type { Episode } from '@doughboys-app/shared';
+import type { Episode, TournamentRecord } from '@doughboys-app/shared';
 import { chainQueryOptions, chainRatingsQueryOptions } from '@/api/queries';
 import { ChainLogo } from '@/components/ChainLogo';
 import { ForkScore } from '@/components/ForkScore';
@@ -71,6 +71,8 @@ function ChainPage() {
       <ScoreCompare critic={chain.averageForks} audience={fanRatings.data?.audience} />
 
       {rated.length >= 2 && <ScoreChart episodes={chain.episodes} />}
+
+      {chain.tournaments?.length ? <TournamentRecords records={chain.tournaments} /> : null}
 
       {visits.length > 0 && (
         <section className="space-y-2">
@@ -192,5 +194,35 @@ function VisitCard({
         </ul>
       )}
     </Link>
+  );
+}
+
+/** How the chain did in the March tournaments (ADR 0017). */
+function TournamentRecords({ records }: { records: TournamentRecord[] }) {
+  return (
+    <section aria-label="Tournaments" className="space-y-2">
+      <h2 className="font-heading text-lg font-semibold">Tournaments</h2>
+      <ul className="flex flex-wrap gap-2">
+        {records.map((r) => (
+          <li key={r.tournament}>
+            <Link
+              to="/tournaments/$slug"
+              params={{ slug: r.tournament }}
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition hover:shadow-sm',
+                r.champion &&
+                  'border-amber-300/70 bg-amber-100/70 font-medium dark:border-amber-400/30 dark:bg-amber-400/15',
+              )}
+            >
+              <span aria-hidden>{r.champion ? '🏆' : (r.emoji ?? '🏆')}</span>
+              <span>
+                {r.name} {r.year}
+              </span>
+              <span className="text-muted-foreground">· {r.result}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

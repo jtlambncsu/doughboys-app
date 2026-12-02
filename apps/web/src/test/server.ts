@@ -12,6 +12,8 @@ import {
   type FanRating,
   type MyRating,
   type RatingInput,
+  type TournamentDetail,
+  type TournamentRecord,
 } from '@doughboys-app/shared';
 
 /** The signed-in test fan's token (see renderApp). */
@@ -38,8 +40,13 @@ export const db = {
   reportRequests: [] as unknown[],
   /** How many times the app saved the profile. */
   profileSaves: 0,
+  tournaments: [] as TournamentDetail[],
+  /** Tournament records by chain slug. */
+  chainTournaments: new Map<string, TournamentRecord[]>(),
   reset() {
     this.profileSaves = 0;
+    this.tournaments = [];
+    this.chainTournaments.clear();
     this.episodes.clear();
     this.chains.clear();
     this.displayName = undefined;
@@ -121,7 +128,17 @@ export const handlers = [
       visits: episodes.length,
       ratedVisits: row?.ratedVisits ?? 0,
       episodes,
+      ...(db.chainTournaments.has(slug) && { tournaments: db.chainTournaments.get(slug) }),
     });
+  }),
+  http.get('/api/tournaments', () =>
+    HttpResponse.json(db.tournaments.map(({ rounds: _rounds, ...summary }) => summary)),
+  ),
+  http.get('/api/tournaments/:slug', ({ params }) => {
+    const tournament = db.tournaments.find((t) => t.slug === params.slug);
+    return tournament
+      ? HttpResponse.json(tournament)
+      : HttpResponse.json({ error: 'Tournament not found' }, { status: 404 });
   }),
 ];
 

@@ -29,3 +29,5 @@ Spoonacular) cover large US chains.
   a "Surprise me" button that opens a random chain; "On this day" (an episode released on
   today's date in an earlier year); breaking leaderboard ties by number of visits; a preview
   image per chain, so shared chain links show its score in forks.
+- Tournaments (ADR 0017) follow-ups: a drawn bracket for wide screens; the Doughlympics and
+  other one-off competitions (Evan Susser's ice cream invitational) as their own events.

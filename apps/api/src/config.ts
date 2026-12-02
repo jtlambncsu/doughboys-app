@@ -7,6 +7,10 @@ import { DynamoChainStore } from './chains/dynamo.js';
 import { InMemoryChainStore } from './chains/memory.js';
 import type { ChainClassifier, ChainStore } from './chains/types.js';
 import { DynamoEarlyStore } from './early/dynamo.js';
+import { ClaudeMatchReader } from './tournaments/claude.js';
+import { DynamoTournamentStore } from './tournaments/dynamo.js';
+import { InMemoryTournamentStore } from './tournaments/memory.js';
+import type { MatchReader, TournamentStore } from './tournaments/types.js';
 import { CognitoAccountDirectory } from './fans/cognito.js';
 import { DynamoProfileStore, DynamoRatingStore, DynamoReportStore } from './fans/dynamo.js';
 import { SnsReportNotifier } from './fans/sns.js';
@@ -56,6 +60,21 @@ export function classifierFromEnv(
   return apiKey ? new ClaudeChainClassifier(async () => apiKey) : undefined;
 }
 
+/** Tournament results (ADR 0017): DynamoDB in AWS, empty in memory locally. */
+export function tournamentStoreFromEnv(env: NodeJS.ProcessEnv = process.env): TournamentStore {
+  return env.TOURNAMENTS_TABLE
+    ? new DynamoTournamentStore(env.TOURNAMENTS_TABLE)
+    : new InMemoryTournamentStore();
+}
+
+export function matchReaderFromEnv(env: NodeJS.ProcessEnv = process.env): MatchReader | undefined {
+  if (env.ANTHROPIC_KEY_PARAMETER) {
+    return new ClaudeMatchReader(apiKeyFromSsm(env.ANTHROPIC_KEY_PARAMETER));
+  }
+  const apiKey = env.ANTHROPIC_API_KEY;
+  return apiKey ? new ClaudeMatchReader(async () => apiKey) : undefined;
+}
+
 export function depsFromEnv(env: NodeJS.ProcessEnv = process.env): AppDeps {
   return {
     store: storeFromEnv(env),
@@ -80,6 +99,7 @@ export function depsFromEnv(env: NodeJS.ProcessEnv = process.env): AppDeps {
     // Early scores are read every day, but only shown once switched on (ADR 0016).
     ...(env.EARLY_TABLE &&
       env.EARLY_SCORES_PUBLIC === 'true' && { earlyScores: new DynamoEarlyStore(env.EARLY_TABLE) }),
+    tournamentStore: tournamentStoreFromEnv(env),
     allowedOrigins: env.ALLOWED_ORIGINS
       ? env.ALLOWED_ORIGINS.split(',').map((origin) => origin.trim())
       : undefined,

@@ -24,3 +24,4 @@ New decision? Copy [`0000-template.md`](0000-template.md) to the next number.
 | [0014](0014-reporting-reviews.md)                   | Reporting reviews: signed-in, emailed, auto-hide at 3           |
 | [0015](0015-branded-sign-in-page.md)                | Brand Cognito's sign-in page at deploy time                     |
 | [0016](0016-early-scores-from-audio.md)             | Early scores from audio: Whisper on Fargate Spot, then Claude   |
+| [0017](0017-tournaments.md)                         | Tournaments: grouped by title, results read by Claude           |

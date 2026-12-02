@@ -15,6 +15,8 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ChainsSlugRouteImport } from './routes/chains/$slug'
 import { Route as EpisodesIndexRouteImport } from './routes/episodes/index'
 import { Route as EpisodesSlugRouteImport } from './routes/episodes/$slug'
+import { Route as TournamentsIndexRouteImport } from './routes/tournaments/index'
+import { Route as TournamentsSlugRouteImport } from './routes/tournaments/$slug'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -46,6 +48,16 @@ const EpisodesSlugRoute = EpisodesSlugRouteImport.update({
   path: '/episodes/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TournamentsIndexRoute = TournamentsIndexRouteImport.update({
+  id: '/tournaments/',
+  path: '/tournaments/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TournamentsSlugRoute = TournamentsSlugRouteImport.update({
+  id: '/tournaments/$slug',
+  path: '/tournaments/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -53,7 +65,9 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/chains/$slug': typeof ChainsSlugRoute
   '/episodes/$slug': typeof EpisodesSlugRoute
+  '/tournaments/$slug': typeof TournamentsSlugRoute
   '/episodes/': typeof EpisodesIndexRoute
+  '/tournaments/': typeof TournamentsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -61,7 +75,9 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/chains/$slug': typeof ChainsSlugRoute
   '/episodes/$slug': typeof EpisodesSlugRoute
+  '/tournaments/$slug': typeof TournamentsSlugRoute
   '/episodes': typeof EpisodesIndexRoute
+  '/tournaments': typeof TournamentsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -70,7 +86,9 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/chains/$slug': typeof ChainsSlugRoute
   '/episodes/$slug': typeof EpisodesSlugRoute
+  '/tournaments/$slug': typeof TournamentsSlugRoute
   '/episodes/': typeof EpisodesIndexRoute
+  '/tournaments/': typeof TournamentsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -80,10 +98,19 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/chains/$slug'
     | '/episodes/$slug'
+    | '/tournaments/$slug'
     | '/episodes/'
+    | '/tournaments/'
   fileRoutesByTo: FileRoutesByTo
   to:
-    '/' | '/me' | '/privacy' | '/chains/$slug' | '/episodes/$slug' | '/episodes'
+    | '/'
+    | '/me'
+    | '/privacy'
+    | '/chains/$slug'
+    | '/episodes/$slug'
+    | '/tournaments/$slug'
+    | '/episodes'
+    | '/tournaments'
   id:
     | '__root__'
     | '/'
@@ -91,7 +118,9 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/chains/$slug'
     | '/episodes/$slug'
+    | '/tournaments/$slug'
     | '/episodes/'
+    | '/tournaments/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -100,7 +129,9 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   ChainsSlugRoute: typeof ChainsSlugRoute
   EpisodesSlugRoute: typeof EpisodesSlugRoute
+  TournamentsSlugRoute: typeof TournamentsSlugRoute
   EpisodesIndexRoute: typeof EpisodesIndexRoute
+  TournamentsIndexRoute: typeof TournamentsIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -147,6 +178,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EpisodesSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tournaments/': {
+      id: '/tournaments/'
+      path: '/tournaments'
+      fullPath: '/tournaments/'
+      preLoaderRoute: typeof TournamentsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tournaments/$slug': {
+      id: '/tournaments/$slug'
+      path: '/tournaments/$slug'
+      fullPath: '/tournaments/$slug'
+      preLoaderRoute: typeof TournamentsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -156,7 +201,9 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   ChainsSlugRoute: ChainsSlugRoute,
   EpisodesSlugRoute: EpisodesSlugRoute,
+  TournamentsSlugRoute: TournamentsSlugRoute,
   EpisodesIndexRoute: EpisodesIndexRoute,
+  TournamentsIndexRoute: TournamentsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

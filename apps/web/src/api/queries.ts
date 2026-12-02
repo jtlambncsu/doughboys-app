@@ -19,6 +19,15 @@ export const chainsQueryOptions = (api: DoughboysApi) =>
 export const chainQueryOptions = (api: DoughboysApi, slug: string) =>
   queryOptions({ queryKey: ['chains', 'detail', slug], queryFn: () => api.chain(slug) });
 
+export const tournamentsQueryOptions = (api: DoughboysApi) =>
+  queryOptions({ queryKey: ['tournaments', 'list'], queryFn: api.tournaments });
+
+export const tournamentQueryOptions = (api: DoughboysApi, slug: string) =>
+  queryOptions({
+    queryKey: ['tournaments', 'detail', slug],
+    queryFn: () => api.tournament(slug),
+  });
+
 /** Fans' ratings change any time, so they're never kept long. */
 export const chainRatingsQueryOptions = (api: DoughboysApi, slug: string) =>
   queryOptions({

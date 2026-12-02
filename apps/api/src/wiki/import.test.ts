@@ -5,6 +5,8 @@ import type { ChainClassifier } from '../chains/types.js';
 import { InMemoryEpisodeStore } from '../stores/memory.js';
 import type { FeedSource } from '../feed/feed.js';
 import type { WikiPage, WikiSource } from './client.js';
+import { InMemoryTournamentStore } from '../tournaments/memory.js';
+import type { MatchReader } from '../tournaments/types.js';
 import { importFromWiki } from './import.js';
 
 const fixture = (name: string) =>
@@ -168,5 +170,43 @@ describe('importFromWiki', () => {
 
     expect(result).toMatchObject({ episodes: 1, replacedFeedEpisodes: 0 });
     expect(await store.getEpisode('IHOP with Alison Agosti')).toBeDefined();
+  });
+
+  it('has Claude read tournament episodes, and only those', async () => {
+    const pages: string[] = [];
+    const reader: MatchReader = {
+      read: async ({ title, tournament, text }) => {
+        pages.push(`${tournament}: ${title}`);
+        expect(text).toContain("Domino's wins and advances to the next round!");
+        expect(text).not.toContain('[[File:');
+        return {
+          competitors: ["Domino's", 'Pizza Hut'],
+          winner: "Domino's",
+          summary: "Domino's beat Pizza Hut.",
+          championship: false,
+        };
+      },
+    };
+    const store = new InMemoryTournamentStore();
+    const result = await importFromWiki(
+      new FakeWiki([
+        { title: 'Restaurants', wikitext: fixture('restaurants.wiki') },
+        { title: 'IHOP with Alison Agosti', wikitext: fixture('ihop.wiki') },
+        {
+          title: "Munch Madness: Domino's vs. Pizza Hut with Claudia O'Doherty",
+          wikitext: fixture('slice-juggernaut.wiki'),
+        },
+      ]),
+      new InMemoryEpisodeStore(),
+      undefined,
+      undefined,
+      { store, reader },
+    );
+
+    expect(result.tournaments).toEqual({ read: 1, failed: 0, waiting: 0 });
+    expect(pages).toEqual([
+      expect.stringMatching(/^The Slice is Right \(2018\): .*Juggernaut Region/),
+    ]);
+    expect((await store.all())[0]!.match.winner).toBe("Domino's");
   });
 });

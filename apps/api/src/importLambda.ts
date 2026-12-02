@@ -1,4 +1,10 @@
-import { chainStoreFromEnv, classifierFromEnv, storeFromEnv } from './config.js';
+import {
+  chainStoreFromEnv,
+  classifierFromEnv,
+  matchReaderFromEnv,
+  storeFromEnv,
+  tournamentStoreFromEnv,
+} from './config.js';
 import { PodcastFeedSource } from './feed/feed.js';
 import { MediaWikiSource } from './wiki/client.js';
 import { importFromWiki } from './wiki/import.js';
@@ -10,6 +16,7 @@ export async function handler() {
     storeFromEnv(),
     { store: chainStoreFromEnv(), classifier: classifierFromEnv() },
     new PodcastFeedSource(),
+    { store: tournamentStoreFromEnv(), reader: matchReaderFromEnv() },
   );
   console.log(JSON.stringify({ ...result, skipped: result.skipped.length }));
   return result;

@@ -9,6 +9,8 @@ import type {
   Profile,
   RatingInput,
   ReportInput,
+  TournamentDetail,
+  TournamentSummary,
 } from '@doughboys-app/shared';
 
 /**
@@ -78,6 +80,9 @@ export function createDoughboysApi(getAccessToken: GetAccessToken = async () => 
     chains: () => request<Chain[]>('/chains'),
     chain: (slug: string) => request<ChainDetail>(chainPath(slug)),
     chainRatings: (slug: string) => request<ChainRatings>(`${chainPath(slug)}/ratings`),
+    tournaments: () => request<TournamentSummary[]>('/tournaments'),
+    tournament: (slug: string) =>
+      request<TournamentDetail>(`/tournaments/${encodeURIComponent(slug)}`),
 
     me: () => request<Profile>('/me', { auth: true }),
     saveProfile: (displayName: string) =>
