@@ -11,6 +11,20 @@ function Privacy() {
         Doughboys App is an unofficial fan project. Browsing needs no account and we don’t use
         tracking or advertising cookies.
       </p>
+      <h2 className="font-heading text-lg font-semibold">Visitor counts</h2>
+      <p>
+        We count page views with{' '}
+        <a
+          className="underline"
+          href="https://vercel.com/docs/analytics/privacy-policy"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Vercel Web Analytics
+        </a>
+        , which uses no cookies and doesn’t identify you or follow you across sites. It records
+        which pages are visited, the referring site, and your rough location and device type.
+      </p>
       <h2 className="font-heading text-lg font-semibold">If you sign up to rate chains</h2>
       <ul className="list-disc space-y-1 pl-5">
         <li>
