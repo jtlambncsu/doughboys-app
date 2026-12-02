@@ -14,6 +14,13 @@ export interface TournamentDef {
   subject?: string;
   /** Matches the titles of its episodes. */
   titlePattern: RegExp;
+  /**
+   * Hand fix: the champion(s), when the wiki's story is too twisty to read automatically
+   * (co-champions, a later retcon). Overrides what Claude read.
+   */
+  champions?: string[];
+  /** A short note shown with the champion, e.g. about a retcon. */
+  championNote?: string;
 }
 
 export const TOURNAMENTS: TournamentDef[] = [
@@ -80,6 +87,9 @@ export const TOURNAMENTS: TournamentDef[] = [
     emoji: '🍲',
     subject: 'Bowl chains',
     titlePattern: /^BOWL\b|^Bowl 🍲/i,
+    // "Congratulations to the two winners of the Dave Thomas Cup, the 2023 Bowl Chompions."
+    champions: ['Chipotle', 'sweetgreen'],
+    championNote: 'Co-champions: the Dave Thomas Cup was shared.',
   },
   {
     slug: 'dough-quiero-talk-o-bell-2024',
@@ -88,6 +98,9 @@ export const TOURNAMENTS: TournamentDef[] = [
     emoji: '🔔',
     subject: 'Taco Bell menu items',
     titlePattern: /Talk-O'-Bell/i,
+    champions: ['Cheesy Gordita Crunch'],
+    championNote:
+      'Gidget the Taco Bell chihuahua won at the time; the 2025 MMX tournament retconned the title to the Cheesy Gordita Crunch.',
   },
   { slug: 'mmx-2025', name: 'MMX', year: 2025, emoji: '🏆', titlePattern: /^MMX:/ },
   {
@@ -212,8 +225,9 @@ export const tournamentSummarySchema = z.object({
   year: z.number(),
   emoji: z.string().optional(),
   subject: z.string().optional(),
-  /** Known once the championship episode has been read. */
-  champion: competitorSchema.nullable(),
+  /** Known once the championship episode has been read; occasionally shared. */
+  champions: z.array(competitorSchema),
+  championNote: z.string().optional(),
   episodes: z.number(),
 });
 export type TournamentSummary = z.infer<typeof tournamentSummarySchema>;

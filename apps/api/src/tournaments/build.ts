@@ -72,7 +72,10 @@ export function buildTournaments(
         year: def.year,
         ...(def.emoji && { emoji: def.emoji }),
         ...(def.subject && { subject: def.subject }),
-        champion: final ? competitor(final.match!.winner!, chains) : null,
+        champions: (def.champions ?? (final ? [final.match!.winner!] : [])).map((name) =>
+          competitor(name, chains),
+        ),
+        ...(def.championNote && { championNote: def.championNote }),
         episodes: list.length,
         rounds: list,
       };
@@ -90,7 +93,7 @@ export function tournamentRecords(
     const played = t.rounds.filter((r) => r.match?.competitors.some((c) => isChain(c.name)));
     const last = played.at(-1);
     if (!last) return [];
-    const champion = isChain(t.champion?.name);
+    const champion = t.champions.some((c) => isChain(c.name));
     const result = champion
       ? 'Chompion'
       : isChain(last.match!.winner)

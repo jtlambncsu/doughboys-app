@@ -48,21 +48,25 @@ function TournamentPage() {
         </div>
       </header>
 
-      {t.champion ? (
+      {t.champions.length ? (
         <div
           role="status"
-          className="flex items-center gap-3 rounded-xl border border-amber-300/60 bg-gradient-to-r from-amber-100/80 to-transparent p-3 dark:border-amber-400/30 dark:from-amber-400/15"
+          className="flex items-start gap-3 rounded-xl border border-amber-300/60 bg-gradient-to-r from-amber-100/80 to-transparent p-3 dark:border-amber-400/30 dark:from-amber-400/15"
         >
-          <Trophy className="size-6 shrink-0 text-amber-500" aria-hidden />
-          <div className="min-w-0">
+          <Trophy className="mt-0.5 size-6 shrink-0 text-amber-500" aria-hidden />
+          <div className="min-w-0 space-y-1.5">
             <p className="text-xs font-medium tracking-wide text-amber-700 uppercase dark:text-amber-300">
-              Chompion
+              {t.champions.length > 1 ? 'Co-chompions' : 'Chompion'}
             </p>
-            <CompetitorName
-              competitor={t.champion}
-              size={32}
-              className="font-heading text-lg font-semibold"
-            />
+            {t.champions.map((c) => (
+              <CompetitorName
+                key={c.name}
+                competitor={c}
+                size={32}
+                className="font-heading text-lg font-semibold"
+              />
+            ))}
+            {t.championNote && <p className="text-muted-foreground text-xs">{t.championNote}</p>}
           </div>
         </div>
       ) : (

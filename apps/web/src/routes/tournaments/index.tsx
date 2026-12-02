@@ -51,15 +51,14 @@ function Tournaments() {
               </span>
               <span className="mt-auto flex items-center gap-2 text-sm">
                 <Trophy className="size-4 shrink-0 text-amber-500" aria-hidden />
-                {t.champion ? (
-                  <>
-                    <ChainLogo
-                      name={t.champion.name}
-                      domain={t.champion.chain?.domain ?? undefined}
-                      size={22}
-                    />
-                    <span className="truncate font-medium">{t.champion.name}</span>
-                  </>
+                {t.champions.length ? (
+                  t.champions.map((c, i) => (
+                    <span key={c.name} className="flex min-w-0 items-center gap-2">
+                      {i > 0 && <span className="text-muted-foreground">&amp;</span>}
+                      <ChainLogo name={c.name} domain={c.chain?.domain ?? undefined} size={22} />
+                      <span className="truncate font-medium">{c.name}</span>
+                    </span>
+                  ))
                 ) : (
                   <span className="text-muted-foreground">Champion not on the wiki yet</span>
                 )}

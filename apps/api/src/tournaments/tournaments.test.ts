@@ -69,7 +69,7 @@ describe('buildTournaments', () => {
       year: 2018,
       emoji: '🍕',
       episodes: 3,
-      champion: { name: "Domino's", chain: { slug: 'dominos', domain: 'dominos.com' } },
+      champions: [{ name: "Domino's", chain: { slug: 'dominos', domain: 'dominos.com' } }],
     });
     expect(tournament!.rounds.map((r) => [r.name, r.stage, r.episode.series])).toEqual([
       ['Juggernaut Region', 'region', 'main'],
@@ -85,7 +85,32 @@ describe('buildTournaments', () => {
 
   it('has no champion until the championship is read', () => {
     const [tournament] = buildTournaments(slice, results.slice(0, 1), known);
-    expect(tournament!.champion).toBeNull();
+    expect(tournament!.champions).toEqual([]);
+  });
+
+  it('uses hand-set champions when the story is twisty (co-champions, retcons)', () => {
+    const bowl = [episode('BOWL 🍲: Finale with Lauren Lapkus and Nicole Byer', '2023-03-30')];
+    const [tournament] = buildTournaments(
+      bowl,
+      [
+        stored(bowl[0]!.slug, {
+          competitors: ['Sweetfin', 'Chipotle', 'sweetgreen'],
+          winner: null,
+          summary: 'Chipotle and sweetgreen shared the cup.',
+          championship: true,
+        }),
+      ],
+      new Map([['chipotle', { domain: 'chipotle.com' }]]),
+    );
+    expect(tournament!.champions).toEqual([
+      { name: 'Chipotle', chain: { slug: 'chipotle', domain: 'chipotle.com' } },
+      { name: 'sweetgreen' },
+    ]);
+    expect(tournament!.championNote).toMatch(/Co-champions/);
+    expect(tournamentRecords([tournament!], 'chipotle')[0]).toMatchObject({
+      result: 'Chompion',
+      champion: true,
+    });
   });
 
   it('gives chains their tournament record', () => {
@@ -180,7 +205,7 @@ describe('tournament routes', () => {
     expect(res.body).toEqual([
       expect.objectContaining({
         slug: 'the-slice-is-right-2018',
-        champion: { name: "Domino's", chain: { slug: 'dominos', domain: 'dominos.com' } },
+        champions: [{ name: "Domino's", chain: { slug: 'dominos', domain: 'dominos.com' } }],
       }),
     ]);
     expect(res.body[0]).not.toHaveProperty('rounds');

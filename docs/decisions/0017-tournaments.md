@@ -27,7 +27,11 @@ items; Grimace won).
   whether it crowned the champion. Saved in a Tournaments table with a hash of the page text,
   so a page is read once and again only if fans edit it; at most 40 a run.
 - **Champion:** only from an episode Claude says crowned one. A tournament whose finale isn't
-  on the wiki shows "Champion not on the wiki yet" rather than a semifinal winner.
+  on the wiki shows "Champion not on the wiki yet" rather than a semifinal winner. When the
+  story is too twisty to read automatically, the tournament list sets it by hand with a note:
+  BOWL 2023 had co-champions (Chipotle and sweetgreen), and Talk-O'-Bell 2024 was won by
+  Gidget the chihuahua, then retconned in 2025 to the Cheesy Gordita Crunch. Checked against
+  the wiki's finales (Dec 2026): the other seven champions Claude read were all right.
 - **Pages:** a Tournaments list, a page per tournament (rounds stacked in order, which reads
   well on a phone; winner highlighted; competitors linked to chain pages when they're chains),
   and a tournament record on chain pages ("🏆 The Slice is Right 2018 · Chompion"). We draw our

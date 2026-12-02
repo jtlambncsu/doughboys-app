@@ -13,7 +13,7 @@ const slice: TournamentDetail = {
   year: 2018,
   emoji: '🍕',
   subject: 'Pizza chains',
-  champion: dominos,
+  champions: [dominos],
   episodes: 3,
   rounds: [
     {
@@ -68,7 +68,7 @@ const reheated: TournamentDetail = {
   name: 'Reheated Rivalry',
   year: 2026,
   emoji: '🥵',
-  champion: null,
+  champions: [],
   episodes: 0,
   rounds: [],
 };
@@ -117,6 +117,21 @@ describe('tournaments', () => {
     expect(screen.getByRole('region', { name: 'Chompionship' })).toHaveTextContent(
       "Domino'sChompion",
     );
+  });
+
+  it('shows co-champions and a note', async () => {
+    db.tournaments = [
+      {
+        ...slice,
+        champions: [dominos, { name: 'Costco' }],
+        championNote: 'Co-champions: the Dave Thomas Cup was shared.',
+      },
+    ];
+    renderApp('/tournaments/the-slice-is-right-2018');
+    const banner = await screen.findByRole('status');
+    expect(banner).toHaveTextContent('Co-chompions');
+    expect(banner).toHaveTextContent('Costco');
+    expect(banner).toHaveTextContent('the Dave Thomas Cup was shared');
   });
 
   it('is linked from the header', async () => {
