@@ -237,3 +237,53 @@ describe('early scores', () => {
     expect(ratings).toHaveTextContent('They don’t change the overall score.');
   });
 });
+
+describe('details from the audio (ADR 0019)', () => {
+  const insights = {
+    items: [
+      {
+        item: 'Crunchwrap Supreme',
+        person: 'Nick Wiger',
+        verdict: 'loved' as const,
+        note: 'perfect ratio',
+      },
+      { item: 'Crunchwrap Supreme', person: 'Mike Mitchell', verdict: 'liked' as const, note: '' },
+      {
+        item: 'Baja Blast',
+        person: 'Mike Mitchell',
+        verdict: 'disliked' as const,
+        note: 'too sweet',
+      },
+    ],
+    snackOrWack: [{ item: 'Takis', person: 'Nick Wiger', verdict: 'wack' as const }],
+    scoreChanges: [
+      { person: 'Nick Wiger', restaurant: 'Taco Bell', from: 4, to: 4.5, at: '0:12:30' },
+    ],
+  };
+
+  it('shows what each person thought of the food, Snack or Wack and score changes', async () => {
+    db.add({ slug: 'Taco Bell 9 with Guest', restaurant: 'Taco Bell', audioInsights: insights });
+    renderApp(`/episodes/${encodeURIComponent('Taco Bell 9 with Guest')}`);
+
+    const section = await screen.findByRole('region', { name: 'What they thought of the food' });
+    expect(section).toHaveTextContent('From the audio');
+    const verdicts = within(section).getByRole('list', { name: 'Food verdicts' });
+    expect(verdicts).toHaveTextContent('Crunchwrap SupremeNick: Loved · perfect ratioMike: Liked');
+    expect(verdicts).toHaveTextContent('Baja BlastMike: Disliked · too sweet');
+    expect(section).toHaveTextContent('Takis: Nick wack');
+    expect(section).toHaveTextContent('Nick changed Taco Bell: 4 → 4.5 forks (at 0:12:30)');
+  });
+
+  it('leaves Snack or Wack to the wiki when it has one', async () => {
+    db.add({
+      slug: 'Taco Bell 9 with Guest',
+      restaurant: 'Taco Bell',
+      audioInsights: insights,
+      details: { snackOrWack: 'Takis: wack.', quotes: [], roasts: [], related: [] },
+    });
+    renderApp(`/episodes/${encodeURIComponent('Taco Bell 9 with Guest')}`);
+
+    const section = await screen.findByRole('region', { name: 'What they thought of the food' });
+    expect(section).not.toHaveTextContent('Takis');
+  });
+});

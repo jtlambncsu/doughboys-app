@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { chainSlug, type EarlyRating } from '@doughboys-app/shared';
+import { chainSlug, type AudioInsights, type EarlyRating } from '@doughboys-app/shared';
 
 /**
  * Early scores (ADR 0016): an episode's audio is transcribed by Whisper on a Fargate Spot
@@ -40,6 +40,8 @@ export interface EarlyRecord {
   /** Why reading failed, for the owner. */
   error?: string;
   ratings?: EarlyRating[];
+  /** Item verdicts, Snack or Wack, score changes (ADR 0019). */
+  insights?: AudioInsights;
   /** When Claude read the transcript (ISO). */
   readAt?: string;
   /** For test runs on episodes the wiki already covers: how the scores compared. */
@@ -104,12 +106,18 @@ export interface ReadTrigger {
 /** Where an episode's transcript lives in S3. */
 export const transcriptKey = (slug: string) => `transcripts/${chainSlug(slug)}.json`;
 
+/** What one read of a transcript gives: the scores, and the details around them (ADR 0019). */
+export interface EpisodeReading {
+  ratings: EarlyRating[];
+  insights: AudioInsights;
+}
+
 /** Reads each person's verdict from a transcript (Claude in AWS, a fake in tests). */
 export interface ScoreReader {
   read(
     transcript: Transcript,
     context: { title: string; guests: string[] },
-  ): Promise<EarlyRating[]>;
+  ): Promise<EpisodeReading>;
 }
 
 /** Emails the owner (the alerts SNS topic in AWS). */

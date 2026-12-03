@@ -175,7 +175,14 @@ aws lambda invoke --function-name "$FN" --cli-binary-format raw-in-base64-out --
 | Variable                | Value                                                            |
 | ----------------------- | ---------------------------------------------------------------- |
 | `EARLY_SCORES_PUBLIC`   | `true` to show early scores on the site. Default off.            |
+| `AUDIO_INSIGHTS_PUBLIC` | `true` to show food verdicts, What to order, score changes.      |
 | `EARLY_AUDIO_CAP_HOURS` | Optional. Most hours of audio transcribed per month, default 40. |
+
+**Details from the audio (ADR 0019):** the same Claude read also picks out what each person
+thought of each item, Snack or Wack and score changes. They're listed at the bottom of each
+email. Once they look right, add the GitHub variable `AUDIO_INSIGHTS_PUBLIC` = `true` and
+re-run the deploy. Transcripts read before this change can be read again with the `READ`
+command above (no new transcription, about $0.20 each).
 
 **Costs:** a few cents of Fargate Spot per episode, plus about $0.20 of Claude. The monthly
 cap stops new transcriptions (and emails you) once it's reached.

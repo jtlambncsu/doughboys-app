@@ -26,3 +26,4 @@ New decision? Copy [`0000-template.md`](0000-template.md) to the next number.
 | [0016](0016-early-scores-from-audio.md)             | Early scores from audio: Whisper on Fargate Spot, then Claude   |
 | [0017](0017-tournaments.md)                         | Tournaments: grouped by title, results read by Claude           |
 | [0018](0018-vercel-web-analytics.md)                | Visitor counts with Vercel Web Analytics (cookieless)           |
+| [0019](0019-details-from-the-audio.md)              | Food verdicts, What to order and score changes from transcripts |

@@ -4,6 +4,7 @@ import {
   chainSlug,
   episodesByChain,
   type AudienceScore,
+  type AudioInsights,
   type ChainInfo,
   type EarlyScores,
   type EpisodeSummary,
@@ -81,6 +82,12 @@ export function createCatalog(
     );
   }, cacheMs);
 
+  // Extra details read from the audio (ADR 0019), by episode slug.
+  const insights = cached(async (): Promise<Map<string, AudioInsights>> => {
+    const records = earlyStore ? await earlyStore.all() : [];
+    return new Map(records.flatMap((r) => (r.insights ? [[r.slug, r.insights] as const] : [])));
+  }, cacheMs);
+
   // Tournaments (ADR 0017), with competitors linked to the chains we know.
   const tournaments = cached(async (): Promise<TournamentDetail[]> => {
     const [list, info, stored] = await Promise.all([
@@ -103,6 +110,7 @@ export function createCatalog(
     chainInfo,
     audience,
     early,
+    insights,
     tournaments,
     /** The episodes that featured a chain, or undefined for an unknown slug. */
     async visits(slug: string) {

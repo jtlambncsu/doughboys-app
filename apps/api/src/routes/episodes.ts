@@ -1,6 +1,10 @@
 import { Router } from 'express';
 import {
   chainLeaderboard,
+  chainSlug,
+  summarizeItems,
+  type AudioInsights,
+  type EarlyScores,
   chainRow,
   displayName,
   episodesByChain,
@@ -11,18 +15,25 @@ import { samePerson } from '../early/compare.js';
 import { tournamentRecords } from '../tournaments/build.js';
 import type { EpisodeStore } from '../stores/types.js';
 
-export function episodesRouter(store: EpisodeStore, catalog: Catalog) {
+export function episodesRouter(
+  store: EpisodeStore,
+  catalog: Catalog,
+  { showEarlyScores = true, showAudioInsights = false } = {},
+) {
   const router = Router();
   const list = catalog.episodes;
   const chainInfo = catalog.chainInfo;
+  const early = async () => (showEarlyScores ? catalog.early() : new Map<string, EarlyScores>());
+  const insights = async () =>
+    showAudioInsights ? catalog.insights() : new Map<string, AudioInsights>();
 
   // Early scores (ADR 0016) fill in while the wiki has no scores for an episode; after that
   // they only add people the wiki doesn't list. They never count toward any average.
   router.get('/episodes', async (_req, res) => {
-    const [episodes, early] = await Promise.all([list(), catalog.early()]);
+    const [episodes, scores] = await Promise.all([list(), early()]);
     res.json(
       episodes.map((episode) => {
-        const forks = early.get(episode.slug)?.averageForks;
+        const forks = scores.get(episode.slug)?.averageForks;
         return episode.averageForks === undefined && forks !== undefined
           ? { ...episode, earlyForks: forks }
           : episode;
@@ -31,15 +42,18 @@ export function episodesRouter(store: EpisodeStore, catalog: Catalog) {
   });
 
   router.get('/episodes/:slug', async (req, res) => {
-    const [episode, early] = await Promise.all([
+    const [found, allScores, allInsights] = await Promise.all([
       store.getEpisode(req.params.slug),
-      catalog.early(),
+      early(),
+      insights(),
     ]);
-    if (!episode) {
+    if (!found) {
       res.status(404).json({ error: 'Episode not found' });
       return;
     }
-    const scores = early.get(episode.slug);
+    const details = allInsights.get(found.slug);
+    const episode = details ? { ...found, audioInsights: details } : found;
+    const scores = allScores.get(episode.slug);
     if (scores && episode.ratings.length === 0) {
       res.json({
         ...episode,
@@ -83,10 +97,11 @@ export function episodesRouter(store: EpisodeStore, catalog: Catalog) {
 
   // One chain (by slug) with every episode that featured it, for its page.
   router.get('/chains/:slug', async (req, res) => {
-    const [episodes, info, tournaments] = await Promise.all([
+    const [episodes, info, tournaments, allInsights] = await Promise.all([
       list(),
       chainInfo(),
       catalog.tournaments(),
+      insights(),
     ]);
     const slug = req.params.slug;
     const visits = episodesByChain(episodes).get(slug);
@@ -111,6 +126,38 @@ export function episodesRouter(store: EpisodeStore, catalog: Catalog) {
     };
     const records = tournamentRecords(tournaments, slug);
     if (records.length) detail.tournaments = records;
+
+    // From the audio (ADR 0019): what to order, from this chain's visits, newest first; and
+    // score changes about it, from any episode.
+    const verdicts = [...full]
+      .reverse()
+      .flatMap((visit) => allInsights.get(visit.slug)?.items ?? []);
+    if (verdicts.length) detail.whatToOrder = summarizeItems(verdicts);
+    const bySlug = new Map(episodes.map((e) => [e.slug, e]));
+    const changes = [...allInsights].flatMap(([episodeSlug, found]) =>
+      found.scoreChanges
+        .filter((change) => chainSlug(change.restaurant) === slug)
+        .flatMap((change) => {
+          const where = bySlug.get(episodeSlug);
+          return where
+            ? [
+                {
+                  ...change,
+                  episode: {
+                    slug: where.slug,
+                    title: where.title,
+                    ...(where.releaseDate && { releaseDate: where.releaseDate }),
+                  },
+                },
+              ]
+            : [];
+        }),
+    );
+    if (changes.length) {
+      detail.scoreChanges = changes.sort((a, b) =>
+        (b.episode.releaseDate ?? '').localeCompare(a.episode.releaseDate ?? ''),
+      );
+    }
     res.json(detail);
   });
 

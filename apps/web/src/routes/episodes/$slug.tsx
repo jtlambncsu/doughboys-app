@@ -3,6 +3,7 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { ArrowLeft, ExternalLink } from 'lucide-react';
 import { chainSlug } from '@doughboys-app/shared';
 import { episodeQueryOptions } from '@/api/queries';
+import { EpisodeInsights } from '@/features/audio/EpisodeInsights';
 import { EarlyScores } from '@/features/episodes/EarlyScores';
 import { EpisodeExtras, Paragraphs } from '@/features/episodes/EpisodeDetails';
 import { RatingCard } from '@/features/episodes/RatingCard';
@@ -107,6 +108,13 @@ function EpisodePage() {
       )}
 
       {episode.details && <EpisodeExtras details={episode.details} />}
+
+      {episode.audioInsights && (
+        <EpisodeInsights
+          insights={episode.audioInsights}
+          hasSnackOrWack={Boolean(episode.details?.snackOrWack)}
+        />
+      )}
 
       {episode.wikiUrl ? (
         <a

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { earlyRatingSchema, earlyScoresSchema } from './earlyScores.js';
 import { tournamentRecordSchema } from './tournaments.js';
+import { audioInsightsSchema, chainScoreChangeSchema, itemSummarySchema } from './audioInsights.js';
 
 /** One person's verdict at the end of an episode: what they ordered and their fork rating. */
 export const ratingSchema = z.object({
@@ -73,11 +74,16 @@ export const episodeSchema = z.object({
    * list (often the producers in the room). Shown alongside, never in the averages.
    */
   alsoFromAudio: z.array(earlyRatingSchema).optional(),
+  /** What they thought of the food, Snack or Wack, score changes, read from the audio (ADR 0019). */
+  audioInsights: audioInsightsSchema.optional(),
 });
 export type Episode = z.infer<typeof episodeSchema>;
 
 /** A list item: no per-person orders or page details, to keep the list response small. */
-export type EpisodeSummary = Omit<Episode, 'ratings' | 'details' | 'early' | 'alsoFromAudio'>;
+export type EpisodeSummary = Omit<
+  Episode,
+  'ratings' | 'details' | 'early' | 'alsoFromAudio' | 'audioInsights'
+>;
 
 /** One row of the leaderboard. */
 /** What kind of place a "restaurant" from the wiki is. Some reviews aren't of restaurants. */
@@ -131,6 +137,10 @@ export const chainDetailSchema = z.object({
   episodes: z.array(episodeSchema),
   /** How it did in the March tournaments it played in (ADR 0017). */
   tournaments: z.array(tournamentRecordSchema).optional(),
+  /** Every item's reception across visits read from the audio, best first (ADR 0019). */
+  whatToOrder: z.array(itemSummarySchema).optional(),
+  /** Score changes about this chain, from any episode's audio (ADR 0019). */
+  scoreChanges: z.array(chainScoreChangeSchema).optional(),
 });
 // Fans' ratings for a chain come from their own endpoint (GET /api/chains/:slug/ratings).
 export type ChainDetail = z.infer<typeof chainDetailSchema>;

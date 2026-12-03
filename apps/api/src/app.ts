@@ -45,6 +45,10 @@ export interface AppDeps {
    * public (EARLY_SCORES_PUBLIC); without it, episodes are served as the wiki has them.
    */
   earlyScores?: EarlyStore;
+  /** Show early scores from the store above (default true when it's given). */
+  showEarlyScores?: boolean;
+  /** Show the extra details read from the audio (ADR 0019). Off until reviewed. */
+  showAudioInsights?: boolean;
   /** Tournament results read from the wiki (ADR 0017). */
   tournamentStore?: TournamentStore;
   /** How long to reuse the episode list. Tests pass 0. */
@@ -63,6 +67,8 @@ export function createApp({
   resolveUser = noUser,
   allowedOrigins,
   earlyScores,
+  showEarlyScores = true,
+  showAudioInsights = false,
   tournamentStore = new InMemoryTournamentStore(),
   cacheMs = 5 * 60 * 1000,
   clock = () => new Date(),
@@ -85,7 +91,7 @@ export function createApp({
     earlyScores,
     tournamentStore,
   );
-  app.use('/api', episodesRouter(store, catalog));
+  app.use('/api', episodesRouter(store, catalog, { showEarlyScores, showAudioInsights }));
   app.use(
     '/api',
     fansRouter({

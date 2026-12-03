@@ -2,7 +2,8 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { chainSlug } from '@doughboys-app/shared';
-import { db } from '@/test/server';
+import { http, HttpResponse } from 'msw';
+import { db, server } from '@/test/server';
 import { renderApp } from '@/test/renderApp';
 
 function seedTacoBell() {
@@ -108,5 +109,59 @@ describe('chain page', () => {
     renderApp('/chains/no-such-chain');
     expect(await screen.findByText("That page doesn't exist.")).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to the leaderboard' })).toBeInTheDocument();
+  });
+});
+
+describe('chain page details from the audio (ADR 0019)', () => {
+  it('shows what to order, what to skip and score changes', async () => {
+    const slug = chainSlug('Taco Bell');
+    server.use(
+      http.get('/api/chains/:slug', () =>
+        HttpResponse.json({
+          slug,
+          name: 'Taco Bell',
+          visits: 1,
+          ratedVisits: 0,
+          episodes: [],
+          whatToOrder: [
+            {
+              item: 'Crunchwrap Supreme',
+              loved: 2,
+              liked: 1,
+              mixed: 0,
+              disliked: 0,
+              notes: ['perfect ratio'],
+            },
+            { item: 'Baja Blast', loved: 0, liked: 0, mixed: 0, disliked: 2, notes: ['too sweet'] },
+          ],
+          scoreChanges: [
+            {
+              person: 'Nick Wiger',
+              restaurant: 'Taco Bell',
+              from: 4,
+              to: 4.5,
+              at: '0:12:30',
+              episode: {
+                slug: 'Taco Bell 2 with Jon Gabrus',
+                title: 'Taco Bell 2',
+                releaseDate: '2017-01-26',
+              },
+            },
+          ],
+        }),
+      ),
+    );
+    renderApp(chainUrl('Taco Bell'));
+
+    const section = await screen.findByRole('region', { name: 'What to order' });
+    expect(within(section).getByRole('list', { name: 'Order' })).toHaveTextContent(
+      'Crunchwrap Supremeloved 2× · liked 1× · “perfect ratio”',
+    );
+    expect(within(section).getByRole('list', { name: 'Maybe skip' })).toHaveTextContent(
+      'Baja Blastdisliked 2× · “too sweet”',
+    );
+    const changes = screen.getByRole('region', { name: 'Score changes' });
+    expect(changes).toHaveTextContent('Nick Wiger: 4 → 4.5 forks in Taco Bell 2');
+    expect(within(changes).getByRole('link', { name: 'Taco Bell 2' })).toBeInTheDocument();
   });
 });

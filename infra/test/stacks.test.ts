@@ -411,6 +411,7 @@ describe('early scores from audio (ADR 0016)', () => {
         }),
       );
     expect(apiEnv(template)).toContain('"EARLY_SCORES_PUBLIC":"false"');
+    expect(apiEnv(template)).toContain('"AUDIO_INSIGHTS_PUBLIC":"false"');
     expect(apiEnv(switchedOn)).toContain('"EARLY_SCORES_PUBLIC":"true"');
     expect(JSON.stringify(switchedOn.toJSON())).toContain('"EARLY_AUDIO_CAP_HOURS":"20"');
   });

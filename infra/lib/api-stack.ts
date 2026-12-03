@@ -37,6 +37,8 @@ export interface ApiStackProps extends StackProps {
   earlyScoresPublic?: boolean;
   /** Most hours of episode audio transcribed per month. Default 40. */
   earlyAudioCapHours?: number;
+  /** Show item verdicts, Snack or Wack and score changes from the audio (ADR 0019). */
+  audioInsightsPublic?: boolean;
 }
 
 /**
@@ -270,6 +272,7 @@ export class ApiStack extends Stack {
       anthropicKeyName: ANTHROPIC_KEY_PARAMETER,
       apiFn,
       public: props.earlyScoresPublic ?? false,
+      insightsPublic: props.audioInsightsPublic ?? false,
       capHours: props.earlyAudioCapHours ?? 40,
       alertsTopic: ops.alertsTopic,
       functionDefaults: shared,

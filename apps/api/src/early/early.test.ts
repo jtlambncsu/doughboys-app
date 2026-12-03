@@ -293,7 +293,10 @@ const transcript: Transcript = {
   ],
 };
 
-const reader = (ratings: EarlyRating[]): ScoreReader => ({ read: async () => ratings });
+const NO_INSIGHTS = { items: [], snackOrWack: [], scoreChanges: [] };
+const reader = (ratings: EarlyRating[], insights = NO_INSIGHTS): ScoreReader => ({
+  read: async () => ({ ratings, insights }),
+});
 
 describe('readScores', () => {
   it('saves the scores and emails them', async () => {
@@ -420,7 +423,7 @@ describe('near-empty transcripts', () => {
       reader: {
         read: async () => {
           asked = true;
-          return [];
+          return { ratings: [], insights: NO_INSIGHTS };
         },
       },
     };

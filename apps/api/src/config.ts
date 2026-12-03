@@ -96,9 +96,14 @@ export function depsFromEnv(env: NodeJS.ProcessEnv = process.env): AppDeps {
     accounts: env.USER_POOL_ID
       ? new CognitoAccountDirectory(env.USER_POOL_ID)
       : new FakeAccountDirectory(),
-    // Early scores are read every day, but only shown once switched on (ADR 0016).
+    // Early scores and the details read with them are only shown once switched on (ADRs
+    // 0016 and 0019); each has its own switch.
     ...(env.EARLY_TABLE &&
-      env.EARLY_SCORES_PUBLIC === 'true' && { earlyScores: new DynamoEarlyStore(env.EARLY_TABLE) }),
+      (env.EARLY_SCORES_PUBLIC === 'true' || env.AUDIO_INSIGHTS_PUBLIC === 'true') && {
+        earlyScores: new DynamoEarlyStore(env.EARLY_TABLE),
+        showEarlyScores: env.EARLY_SCORES_PUBLIC === 'true',
+        showAudioInsights: env.AUDIO_INSIGHTS_PUBLIC === 'true',
+      }),
     tournamentStore: tournamentStoreFromEnv(env),
     allowedOrigins: env.ALLOWED_ORIGINS
       ? env.ALLOWED_ORIGINS.split(',').map((origin) => origin.trim())

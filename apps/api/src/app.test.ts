@@ -196,3 +196,117 @@ describe('early scores', () => {
     expect(one.body).not.toHaveProperty('early');
   });
 });
+
+describe('audio insights (ADR 0019)', () => {
+  const visit = (slug: string, releaseDate: string) =>
+    episode({ slug, restaurant: 'Taco Bell', releaseDate, averageForks: 4 });
+  const older = visit('Taco Bell with Jack Allison', '2015-05-14');
+  const newer = visit('Taco Bell 9 with Beck Bennett', '2025-07-03');
+  const elsewhere = episode({
+    slug: 'Chipotle 4 with Raina Huang',
+    restaurant: 'Chipotle',
+    releaseDate: '2026-11-12',
+  });
+  const record = {
+    status: 'done' as const,
+    attempts: 1,
+    startedAt: '2026-12-01T00:00:00Z',
+    audioMinutes: 120,
+    readAt: '2026-12-01T01:00:00Z',
+    ratings: [],
+  };
+  const store = new MemoryEarlyStore();
+  void store.put({
+    ...record,
+    slug: newer.slug,
+    insights: {
+      items: [
+        {
+          item: 'Crunchwrap Supreme',
+          person: 'Nick Wiger',
+          verdict: 'loved',
+          note: 'still perfect',
+        },
+        {
+          item: 'Cantina Chicken Bowl',
+          person: 'Mike Mitchell',
+          verdict: 'disliked',
+          note: 'soggy',
+        },
+      ],
+      snackOrWack: [{ item: 'Takis', person: 'Nick Wiger', verdict: 'snack' }],
+      scoreChanges: [],
+    },
+  });
+  void store.put({
+    ...record,
+    slug: older.slug,
+    insights: {
+      items: [{ item: 'Crunchwrap Supreme', person: 'Mike Mitchell', verdict: 'liked', note: '' }],
+      snackOrWack: [],
+      scoreChanges: [],
+    },
+  });
+  void store.put({
+    ...record,
+    slug: elsewhere.slug,
+    insights: {
+      items: [],
+      snackOrWack: [],
+      scoreChanges: [
+        { person: 'Nick Wiger', restaurant: 'Taco Bell', from: 4, to: 4.5, at: '0:42:10' },
+      ],
+    },
+  });
+  const episodes = () => new InMemoryEpisodeStore([older, newer, elsewhere]);
+
+  it('stays hidden until switched on', async () => {
+    const app = createApp({ store: episodes(), earlyScores: store, cacheMs: 0 });
+    expect(
+      (await request(app).get(`/api/episodes/${encodeURIComponent(newer.slug)}`)).body,
+    ).not.toHaveProperty('audioInsights');
+    const chain = await request(app).get('/api/chains/taco-bell');
+    expect(chain.body).not.toHaveProperty('whatToOrder');
+    expect(chain.body).not.toHaveProperty('scoreChanges');
+  });
+
+  it('adds what they thought to episodes, and what to order and score changes to chains', async () => {
+    const app = createApp({
+      store: episodes(),
+      earlyScores: store,
+      showEarlyScores: false,
+      showAudioInsights: true,
+      cacheMs: 0,
+    });
+
+    const one = await request(app).get(`/api/episodes/${encodeURIComponent(newer.slug)}`);
+    expect(one.body.audioInsights.snackOrWack).toEqual([
+      { item: 'Takis', person: 'Nick Wiger', verdict: 'snack' },
+    ]);
+
+    const chain = await request(app).get('/api/chains/taco-bell');
+    expect(
+      chain.body.whatToOrder.map(
+        (i: { item: string; loved: number; liked: number; disliked: number }) => [
+          i.item,
+          i.loved,
+          i.liked,
+          i.disliked,
+        ],
+      ),
+    ).toEqual([
+      ['Crunchwrap Supreme', 1, 1, 0],
+      ['Cantina Chicken Bowl', 0, 0, 1],
+    ]);
+    expect(chain.body.scoreChanges).toEqual([
+      {
+        person: 'Nick Wiger',
+        restaurant: 'Taco Bell',
+        from: 4,
+        to: 4.5,
+        at: '0:42:10',
+        episode: { slug: elsewhere.slug, title: elsewhere.slug, releaseDate: '2026-11-12' },
+      },
+    ]);
+  });
+});

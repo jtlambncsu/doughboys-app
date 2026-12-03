@@ -1,4 +1,9 @@
-import { averageForks, tineLabel, type EarlyRating } from '@doughboys-app/shared';
+import {
+  averageForks,
+  tineLabel,
+  type AudioInsights,
+  type EarlyRating,
+} from '@doughboys-app/shared';
 import type { EpisodeStore } from '../stores/types.js';
 import { compareScores } from './compare.js';
 import {
@@ -25,6 +30,40 @@ export function guestsFromTitle(title: string): string[] {
     .split(/,\s*(?:and\s+)?|\s+(?:and|&)\s+/)
     .map((name) => name.replace(/\(.*?\)/g, '').trim())
     .filter(Boolean);
+}
+
+const first = (name: string) => name.split(' ')[0];
+
+/** The extra details, for the owner to check by eye (ADR 0019). */
+export function insightsText({ items, snackOrWack, scoreChanges }: AudioInsights): string[] {
+  const group = <T extends { item: string }>(list: T[]) => {
+    const by = new Map<string, T[]>();
+    for (const entry of list) by.set(entry.item, [...(by.get(entry.item) ?? []), entry]);
+    return [...by];
+  };
+  const lines: string[] = [];
+  if (items.length) {
+    lines.push('', 'What they thought of the food:');
+    for (const [item, verdicts] of group(items)) {
+      const who = verdicts.map(
+        (v) => `${first(v.person)} ${v.verdict}${v.note ? ` (${v.note})` : ''}`,
+      );
+      lines.push(`- ${item}: ${who.join(', ')}`);
+    }
+  }
+  if (snackOrWack.length) {
+    lines.push('', 'Snack or Wack:');
+    for (const [item, verdicts] of group(snackOrWack)) {
+      lines.push(`- ${item}: ${verdicts.map((v) => `${first(v.person)} ${v.verdict}`).join(', ')}`);
+    }
+  }
+  if (scoreChanges.length) {
+    lines.push('', 'Score changes:');
+    for (const c of scoreChanges) {
+      lines.push(`- ${c.person}: ${c.restaurant} ${c.from ?? '?'} → ${c.to} (at ${c.at})`);
+    }
+  }
+  return lines;
 }
 
 const scoreText = (r: EarlyRating) =>
@@ -54,7 +93,10 @@ export async function readScores(deps: ReadDeps, key: string) {
   if (!episode) throw new Error(`No episode ${transcript.slug} for transcript ${key}`);
 
   const guests = episode.guests.length ? episode.guests : guestsFromTitle(episode.title);
-  const ratings = await deps.reader.read(transcript, { title: episode.title, guests });
+  const { ratings, insights } = await deps.reader.read(transcript, {
+    title: episode.title,
+    guests,
+  });
   const existing = await deps.early.get(episode.slug);
   const comparison = episode.ratings.length ? compareScores(episode.ratings, ratings) : undefined;
 
@@ -65,6 +107,7 @@ export async function readScores(deps: ReadDeps, key: string) {
     audioMinutes: existing?.audioMinutes ?? Math.ceil(transcript.duration / 60),
     status: ratings.length ? 'done' : 'no_scores',
     ratings,
+    insights,
     readAt: (deps.now?.() ?? new Date()).toISOString(),
     ...(comparison && {
       check: `${comparison.found}/${comparison.total} found, ${comparison.exact} exact`,
@@ -81,6 +124,7 @@ export async function readScores(deps: ReadDeps, key: string) {
         ...comparison.lines,
         '',
         `Transcribed with ${transcript.model}.`,
+        ...insightsText(insights),
       ].join('\n'),
     );
   } else {
@@ -96,6 +140,7 @@ export async function readScores(deps: ReadDeps, key: string) {
         '',
         'These show on the episode page (if early scores are switched on) until the wiki has',
         'the real ones.',
+        ...insightsText(insights),
       ].join('\n'),
     );
   }

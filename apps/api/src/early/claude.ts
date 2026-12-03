@@ -1,8 +1,8 @@
 import Anthropic, { type ClientOptions } from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod';
-import { timestampOf, type EarlyRating } from '@doughboys-app/shared';
-import type { ScoreReader, Transcript } from './types.js';
+import { audioInsightsSchema, timestampOf } from '@doughboys-app/shared';
+import type { EpisodeReading, ScoreReader, Transcript } from './types.js';
 
 const MODEL = 'claude-opus-5-5';
 
@@ -27,9 +27,25 @@ For each person who gives a score, return:
 - ordered: the items they say they ordered or ate in the review, as short names. Empty if unclear.
 - at: the timestamp of the line where they give the score.
 
-If nobody gives a score (it isn't a review episode), return an empty list.`;
+If nobody gives a score (it isn't a review episode), return an empty list.
+
+Also return, from the same episode:
+
+items: how each person felt about each menu item from this restaurant that they tried in the review. One entry per person per item they clearly react to:
+- item: the item's common name ("Crunchwrap Supreme", "Large Fries"), consistent across people.
+- person: as above.
+- verdict: "loved", "liked", "mixed" or "disliked".
+- note: a few words of your own paraphrase of why ("too salty", "best fries in fast food"), or "" if they didn't say. Never quote long passages.
+Skip items they only mention in passing, and anything from other segments.
+
+snackOrWack: the Snack or Wack segment, if there is one: each person's "snack" or "wack" verdict on each snack tried. Empty if there isn't one or no verdicts are clear.
+
+scoreChanges: anyone changing a score they gave in an earlier episode ("I'd bump Taco Bell up to 4.5 now"): person, restaurant (by name), from (the old score if they say it, else null), to, at (timestamp). Only real changes to a past score, not this episode's verdict or jokes.`;
 
 const resultSchema = z.object({
+  items: audioInsightsSchema.shape.items,
+  snackOrWack: audioInsightsSchema.shape.snackOrWack,
+  scoreChanges: audioInsightsSchema.shape.scoreChanges,
   ratings: z.array(
     z.object({
       person: z.string(),
@@ -70,7 +86,7 @@ export class ClaudeScoreReader implements ScoreReader {
   async read(
     transcript: Transcript,
     { title, guests }: { title: string; guests: string[] },
-  ): Promise<EarlyRating[]> {
+  ): Promise<EpisodeReading> {
     const client = await this.getClient();
     // Streamed: a 3-hour transcript can take Claude several minutes, and the SDK caps
     // non-streaming requests at 10. Room for thinking plus the answer.
@@ -103,6 +119,10 @@ export class ClaudeScoreReader implements ScoreReader {
         `No scores read (stop reason: ${response.stop_reason}, ${response.usage.input_tokens} tokens in, ${response.usage.output_tokens} out)`,
       );
     }
-    return output.ratings.map((r) => ({ ...r, person: r.person.trim() }));
+    const { ratings, items, snackOrWack, scoreChanges } = output;
+    return {
+      ratings: ratings.map((r) => ({ ...r, person: r.person.trim() })),
+      insights: { items, snackOrWack, scoreChanges },
+    };
   }
 }

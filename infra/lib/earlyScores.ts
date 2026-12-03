@@ -31,6 +31,8 @@ export interface EarlyScoresProps {
   apiFn: LambdaFunctionResource;
   /** Show early scores on the site. Off until test runs show they're accurate. */
   public: boolean;
+  /** Show the extra details read from the audio (ADR 0019). Off until reviewed. */
+  insightsPublic?: boolean;
   /** Most hours of audio transcribed per calendar month. */
   capHours: number;
   alertsTopic?: ITopic;
@@ -211,6 +213,7 @@ export class EarlyScores extends Construct {
     // The API shows early scores only when switched on (EARLY_SCORES_PUBLIC).
     props.apiFn.addEnvironment('EARLY_TABLE', table.tableName);
     props.apiFn.addEnvironment('EARLY_SCORES_PUBLIC', String(props.public));
+    props.apiFn.addEnvironment('AUDIO_INSIGHTS_PUBLIC', String(props.insightsPublic ?? false));
     table.grantReadData(props.apiFn);
 
     new CfnOutput(this, 'ReadFunctionName', {

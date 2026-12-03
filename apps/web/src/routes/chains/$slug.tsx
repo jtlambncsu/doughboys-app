@@ -8,6 +8,7 @@ import { ForkScore } from '@/components/ForkScore';
 import { ForkTines } from '@/components/ForkTines';
 import { ListSkeleton } from '@/components/ListSkeleton';
 import { Badge } from '@/components/ui/badge';
+import { ScoreChanges, WhatToOrder } from '@/features/audio/WhatToOrder';
 import { ScoreChart } from '@/features/chains/ScoreChart';
 import { FanRatings } from '@/features/fans/FanRatings';
 import { ScoreCompare } from '@/features/fans/ScoreCompare';
@@ -72,6 +73,8 @@ function ChainPage() {
 
       {rated.length >= 2 && <ScoreChart episodes={chain.episodes} />}
 
+      {chain.whatToOrder && <WhatToOrder items={chain.whatToOrder} />}
+
       {chain.tournaments?.length ? <TournamentRecords records={chain.tournaments} /> : null}
 
       {visits.length > 0 && (
@@ -92,6 +95,8 @@ function ChainPage() {
           </ol>
         </section>
       )}
+
+      {chain.scoreChanges && <ScoreChanges changes={chain.scoreChanges} />}
 
       <FanRatings slug={chain.slug} chainName={chain.name} />
 

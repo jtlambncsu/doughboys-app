@@ -17,6 +17,7 @@ export function toSummary({
   details: _details,
   early: _early,
   alsoFromAudio: _alsoFromAudio,
+  audioInsights: _audioInsights,
   ...summary
 }: Episode): EpisodeSummary {
   return summary;
