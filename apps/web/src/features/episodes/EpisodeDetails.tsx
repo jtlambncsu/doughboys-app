@@ -100,27 +100,46 @@ export function EpisodeExtras({ details }: { details: EpisodeDetails }) {
           </div>
         </section>
       )}
-
-      {details.related.length > 0 && (
-        <section aria-labelledby="related" className="space-y-2">
-          <h2 id="related" className="font-heading text-lg font-semibold">
-            Related episodes
-          </h2>
-          <ul className="divide-y rounded-xl border">
-            {details.related.map((slug) => (
-              <li key={slug}>
-                <Link
-                  to="/episodes/$slug"
-                  params={{ slug }}
-                  className="hover:bg-accent block truncate px-3 py-2 text-sm"
-                >
-                  {slug}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
     </>
+  );
+}
+
+const RELATED_SHOWN = 6;
+
+/** Other episodes the wiki links to: small chips at the end of the page. */
+export function RelatedEpisodes({ slugs }: { slugs: string[] }) {
+  const [showAll, setShowAll] = useState(false);
+  if (!slugs.length) return null;
+  const shown = showAll ? slugs : slugs.slice(0, RELATED_SHOWN);
+  return (
+    <section aria-labelledby="related" className="space-y-2 border-t pt-4">
+      <h2 id="related" className="text-muted-foreground text-sm font-semibold">
+        Related episodes
+      </h2>
+      <ul className="flex flex-wrap gap-1.5">
+        {shown.map((slug) => (
+          <li key={slug} className="max-w-full">
+            <Link
+              to="/episodes/$slug"
+              params={{ slug }}
+              className="bg-muted hover:bg-accent block max-w-full truncate rounded-full px-2.5 py-1 text-xs"
+            >
+              {slug}
+            </Link>
+          </li>
+        ))}
+        {slugs.length > RELATED_SHOWN && (
+          <li>
+            <button
+              type="button"
+              onClick={() => setShowAll(!showAll)}
+              className="text-primary px-2 py-1 text-xs underline underline-offset-4"
+            >
+              {showAll ? 'Show fewer' : `+${slugs.length - RELATED_SHOWN} more`}
+            </button>
+          </li>
+        )}
+      </ul>
+    </section>
   );
 }

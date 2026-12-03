@@ -5,7 +5,7 @@ import { chainSlug } from '@doughboys-app/shared';
 import { episodeQueryOptions } from '@/api/queries';
 import { EpisodeInsights } from '@/features/audio/EpisodeInsights';
 import { EarlyScores } from '@/features/episodes/EarlyScores';
-import { EpisodeExtras, Paragraphs } from '@/features/episodes/EpisodeDetails';
+import { EpisodeExtras, Paragraphs, RelatedEpisodes } from '@/features/episodes/EpisodeDetails';
 import { RatingCard } from '@/features/episodes/RatingCard';
 import { ForkScore } from '@/components/ForkScore';
 import { ForkTines } from '@/components/ForkTines';
@@ -128,6 +128,8 @@ function EpisodePage() {
       ) : (
         <p className="text-muted-foreground text-xs">Synopsis from the official podcast feed.</p>
       )}
+
+      {episode.details && <RelatedEpisodes slugs={episode.details.related} />}
     </article>
   );
 }
