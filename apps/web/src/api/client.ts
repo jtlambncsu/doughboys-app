@@ -76,7 +76,8 @@ export function createDoughboysApi(getAccessToken: GetAccessToken = async () => 
 
   return {
     episodes: () => request<EpisodeSummary[]>('/episodes'),
-    episode: (slug: string) => request<Episode>(`/episodes/${encodeURIComponent(slug)}`),
+    // A query parameter, not a path segment: API Gateway would decode a "?" or "/" in the path.
+    episode: (slug: string) => request<Episode>(`/episode?slug=${encodeURIComponent(slug)}`),
     chains: () => request<Chain[]>('/chains'),
     chain: (slug: string) => request<ChainDetail>(chainPath(slug)),
     chainRatings: (slug: string) => request<ChainRatings>(`${chainPath(slug)}/ratings`),

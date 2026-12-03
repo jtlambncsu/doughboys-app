@@ -327,3 +327,21 @@ app as sent. The old path route stays for titles without those characters.
 **Lesson:** Anything between the browser and your code can rewrite a URL. Keep free text
 out of URL paths, and test real data's awkward cases (here: every title with punctuation)
 against the deployed API, not just the local server.
+
+## The leaderboard went down because a fake store was too generous
+
+**Symptom:** Right after the plate clubs deployed, `/api/episodes` and `/api/chains` returned
+500s. Every test had passed.
+
+**Cause:** Working out an episode's plate needs its ratings. The DynamoDB store's list query
+asks for a fixed set of fields (a projection, to keep the big list small), and `ratings` wasn't
+one of them, so the plate code got `undefined`. The in-memory fake the API tests use returns
+whole episodes, so the tests had the ratings and passed.
+
+**Fix:** Add `ratings` to the projection (they're dropped before the response), with a store
+test that checks it's requested. Found within minutes by checking the live API after the
+deploy, as the conventions say.
+
+**Lesson:** A fake should behave like the real thing where it matters: if the real store
+returns partial records, so should the fake (or its contract should say so). And always hit
+the live API after a deploy, even when the change "only" adds a field.
