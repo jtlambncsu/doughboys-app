@@ -6,7 +6,7 @@ const VERDICT: Record<Verdict, { label: string; className: string }> = {
   loved: { label: 'Loved', className: 'bg-primary text-primary-foreground' },
   liked: { label: 'Liked', className: 'bg-primary/15 text-primary' },
   mixed: { label: 'Mixed', className: 'bg-muted text-muted-foreground' },
-  disliked: { label: 'Disliked', className: 'bg-muted text-foreground line-through decoration-1' },
+  disliked: { label: 'Disliked', className: 'bg-destructive/10 text-destructive' },
 };
 
 const firstName = (person: string) => person.split(' ')[0];
