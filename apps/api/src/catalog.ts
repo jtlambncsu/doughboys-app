@@ -8,8 +8,11 @@ import {
   type ChainInfo,
   type EarlyScores,
   type EpisodeSummary,
+  type DraftDetail,
   type TournamentDetail,
 } from '@doughboys-app/shared';
+import { buildDrafts } from './drafts/build.js';
+import type { DraftStore } from './drafts/types.js';
 import type { EarlyStore } from './early/types.js';
 import { buildTournaments, type KnownChains } from './tournaments/build.js';
 import type { TournamentStore } from './tournaments/types.js';
@@ -43,6 +46,7 @@ export function createCatalog(
   cacheMs: number,
   earlyStore?: EarlyStore,
   tournamentStore?: TournamentStore,
+  draftStore?: DraftStore,
 ) {
   // Episode data changes about once a day; fans' ratings change any time, so they're kept
   // briefly and cleared on every rating change in this container.
@@ -105,8 +109,15 @@ export function createCatalog(
     return buildTournaments(list, stored, known);
   }, cacheMs);
 
+  // Draft boards (ADR 0021), newest first.
+  const drafts = cached(async (): Promise<DraftDetail[]> => {
+    const [list, stored] = await Promise.all([episodes(), draftStore ? draftStore.all() : []]);
+    return buildDrafts(list, stored);
+  }, cacheMs);
+
   return {
     episodes,
+    drafts,
     chainInfo,
     audience,
     early,

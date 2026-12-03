@@ -43,6 +43,8 @@ conventions; when in doubt, do what Puzzle Log does.
   `plateFor`, membership by each chain's latest rated visit.
 - Tournaments (ADR 0017): the list of March tournaments is in `packages/shared/src/tournaments.ts`
   (add each new one); Claude reads match results during the import (`apps/api/src/tournaments`).
+- Drafts (ADR 0021): pages tagged `[[Category:Draft]]`; Claude reads each board during the
+  import (`apps/api/src/drafts`), cached by page hash in the Drafts table.
 - Ideas for later are in `docs/ROADMAP.md`.
 - Shared: Zod schemas and pure logic in `packages/shared` (consumed as TypeScript source).
 - Infra: AWS CDK in `infra/`, deployed by GitHub Actions on pushes to `main` using OIDC.

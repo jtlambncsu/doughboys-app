@@ -74,6 +74,14 @@ export class ApiStack extends Stack {
       removalPolicy: RemovalPolicy.RETAIN,
     });
 
+    // What Claude read from each draft episode (ADR 0021): the draft board. Kept for the same
+    // reason as the tournaments table.
+    const drafts = new TableV2(this, 'Drafts', {
+      partitionKey: { name: 'slug', type: AttributeType.STRING },
+      billing: Billing.onDemand(),
+      removalPolicy: RemovalPolicy.RETAIN,
+    });
+
     // Created once by hand (docs/DEPLOYMENT.md), so the secret never passes through code,
     // CI or CloudFormation. Until it exists, imports still work; chains stay unclassified.
     const anthropicKey = StringParameter.fromSecureStringParameterAttributes(this, 'AnthropicKey', {
@@ -137,6 +145,7 @@ export class ApiStack extends Stack {
         EPISODES_TABLE: table.tableName,
         CHAINS_TABLE: chains.tableName,
         TOURNAMENTS_TABLE: tournaments.tableName,
+        DRAFTS_TABLE: drafts.tableName,
         NODE_OPTIONS: '--enable-source-maps',
       },
       bundling: { minify: true, sourceMap: true, externalModules: [] },
@@ -162,6 +171,7 @@ export class ApiStack extends Stack {
     table.grantReadData(apiFn); // the API only reads
     chains.grantReadData(apiFn);
     tournaments.grantReadData(apiFn);
+    drafts.grantReadData(apiFn);
     ratings.grantReadWriteData(apiFn);
     profiles.grantReadWriteData(apiFn);
     reports.grantReadWriteData(apiFn);
@@ -179,7 +189,7 @@ export class ApiStack extends Stack {
     const importFn = new NodejsFunction(this, 'ImportFunction', {
       ...shared,
       entry: repoPath('apps/api/src/importLambda.ts'),
-      // Room for Claude to read up to 40 tournament pages on top of the usual import.
+      // Room for Claude to read up to 40 tournament and 40 draft pages on top of the import.
       timeout: Duration.minutes(15),
       environment: { ...shared.environment, ANTHROPIC_KEY_PARAMETER },
       logGroup: new LogGroup(this, 'ImportLogs', {
@@ -191,6 +201,7 @@ export class ApiStack extends Stack {
     table.grantReadWriteData(importFn);
     chains.grantReadWriteData(importFn);
     tournaments.grantReadWriteData(importFn);
+    drafts.grantReadWriteData(importFn);
     anthropicKey.grantRead(importFn);
 
     // Daily: new episodes appear in the podcast feed on release day, and fans fill in the

@@ -31,6 +31,24 @@ describe('ApiStack', () => {
     expect(apiPolicies).toContain('Tournaments');
   });
 
+  it('keeps draft boards (ADR 0021), written by the import and only read by the API', () => {
+    template.hasResourceProperties('AWS::Lambda::Function', {
+      Environment: { Variables: Match.objectLike({ DRAFTS_TABLE: Match.anyValue() }) },
+      Timeout: 900,
+    });
+    const policies = (role: string) =>
+      JSON.stringify(
+        template.findResources('AWS::IAM::Policy', {
+          Properties: { Roles: [{ Ref: Match.stringLikeRegexp(role) }] },
+        }),
+      );
+    expect(policies('ApiFunction')).toContain('Drafts');
+    expect(policies('ImportFunction')).toContain('Drafts');
+    expect(Object.keys(template.findResources('AWS::DynamoDB::GlobalTable'))).toContainEqual(
+      expect.stringMatching(/^Drafts/),
+    );
+  });
+
   it('keeps classified chains in their own table', () => {
     template.hasResource('AWS::DynamoDB::GlobalTable', {
       Properties: Match.objectLike({ KeySchema: [{ AttributeName: 'name', KeyType: 'HASH' }] }),

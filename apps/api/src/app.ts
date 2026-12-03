@@ -3,6 +3,8 @@ import cors from 'cors';
 import { noUser, type ResolveUser } from './auth.js';
 import { createCatalog } from './catalog.js';
 import type { EarlyStore } from './early/types.js';
+import { InMemoryDraftStore } from './drafts/memory.js';
+import type { DraftStore } from './drafts/types.js';
 import { InMemoryTournamentStore } from './tournaments/memory.js';
 import type { TournamentStore } from './tournaments/types.js';
 import { InMemoryChainStore } from './chains/memory.js';
@@ -51,6 +53,8 @@ export interface AppDeps {
   showAudioInsights?: boolean;
   /** Tournament results read from the wiki (ADR 0017). */
   tournamentStore?: TournamentStore;
+  /** Draft boards read from the wiki (ADR 0021). */
+  draftStore?: DraftStore;
   /** How long to reuse the episode list. Tests pass 0. */
   cacheMs?: number;
   clock?: () => Date;
@@ -70,6 +74,7 @@ export function createApp({
   showEarlyScores = true,
   showAudioInsights = false,
   tournamentStore = new InMemoryTournamentStore(),
+  draftStore = new InMemoryDraftStore(),
   cacheMs = 5 * 60 * 1000,
   clock = () => new Date(),
 }: AppDeps = {}) {
@@ -90,6 +95,7 @@ export function createApp({
     cacheMs,
     earlyScores,
     tournamentStore,
+    draftStore,
   );
   app.use('/api', episodesRouter(store, catalog, { showEarlyScores, showAudioInsights }));
   app.use(

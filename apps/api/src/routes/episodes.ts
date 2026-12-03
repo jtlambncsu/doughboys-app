@@ -7,6 +7,7 @@ import {
   type EarlyScores,
   chainRow,
   countPlates,
+  draftId,
   scorePrior,
   withPlate,
   displayName,
@@ -15,6 +16,7 @@ import {
 } from '@doughboys-app/shared';
 import type { Catalog } from '../catalog.js';
 import { samePerson } from '../early/compare.js';
+import { toDraftSummary } from '../drafts/build.js';
 import { tournamentRecords } from '../tournaments/build.js';
 import type { EpisodeStore } from '../stores/types.js';
 
@@ -47,17 +49,22 @@ export function episodesRouter(
   // One episode. Prefer /episode?slug=…: API Gateway decodes %3F and %2F in paths, so titles
   // with "?" or "/" (about 30 of them) can't be sent in the path. Query strings arrive intact.
   const episodeBySlug = async (slug: string, res: Response) => {
-    const [found, allScores, allInsights] = await Promise.all([
+    const [found, allScores, allInsights, drafts] = await Promise.all([
       store.getEpisode(slug),
       early(),
       insights(),
+      catalog.drafts(),
     ]);
     if (!found) {
       res.status(404).json({ error: 'Episode not found' });
       return;
     }
     const details = allInsights.get(found.slug);
-    const plated = withPlate(found);
+    const draft = drafts.find((d) => d.id === draftId(found.slug));
+    const plated = {
+      ...withPlate(found),
+      ...(draft && { draft: { id: draft.id, topic: draft.topic } }),
+    };
     const episode = details ? { ...plated, audioInsights: details } : plated;
     const scores = allScores.get(episode.slug);
     if (scores && episode.ratings.length === 0) {
@@ -96,6 +103,20 @@ export function episodesRouter(
         return score ? { ...chain, audience: score } : chain;
       }),
     );
+  });
+
+  // Drafts (ADR 0021): the list without boards, then one with its board.
+  router.get('/drafts', async (_req, res) => {
+    res.json((await catalog.drafts()).map(toDraftSummary));
+  });
+
+  router.get('/drafts/:id', async (req, res) => {
+    const draft = (await catalog.drafts()).find((d) => d.id === req.params.id);
+    if (!draft) {
+      res.status(404).json({ error: 'Draft not found' });
+      return;
+    }
+    res.json(draft);
   });
 
   // Tournaments (ADR 0017): the list without rounds, then one with everything.

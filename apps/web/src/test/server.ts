@@ -11,6 +11,7 @@ import {
   audienceScore,
   ratingInputSchema,
   type ChainInfo,
+  type DraftDetail,
   type Episode,
   type FanRating,
   type MyRating,
@@ -30,6 +31,7 @@ type FakeRating = FanRating & { chain: string; owner: string; reportedBy?: strin
  * intercepts, so the API client, TanStack Query and the router all run for real.
  */
 export const db = {
+  drafts: [] as DraftDetail[],
   episodes: new Map<string, Episode>(),
   /** Classified chains, by name. */
   chains: new Map<string, ChainInfo>(),
@@ -49,6 +51,7 @@ export const db = {
   reset() {
     this.profileSaves = 0;
     this.tournaments = [];
+    this.drafts = [];
     this.chainTournaments.clear();
     this.episodes.clear();
     this.chains.clear();
@@ -98,6 +101,15 @@ export const db = {
 };
 
 export const handlers = [
+  http.get('/api/drafts', () =>
+    HttpResponse.json(
+      db.drafts.map(({ format: _f, summary: _s, board: _b, ...summary }) => summary),
+    ),
+  ),
+  http.get('/api/drafts/:id', ({ params }) => {
+    const draft = db.drafts.find((d) => d.id === params.id);
+    return draft ? HttpResponse.json(draft) : HttpResponse.json({}, { status: 404 });
+  }),
   http.get('/api/episodes', () => HttpResponse.json(db.summaries())),
   http.get('/api/episodes/:slug', ({ params }) => {
     const episode = db.episodes.get(params.slug as string);

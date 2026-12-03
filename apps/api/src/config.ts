@@ -7,6 +7,10 @@ import { DynamoChainStore } from './chains/dynamo.js';
 import { InMemoryChainStore } from './chains/memory.js';
 import type { ChainClassifier, ChainStore } from './chains/types.js';
 import { DynamoEarlyStore } from './early/dynamo.js';
+import { ClaudeDraftReader } from './drafts/claude.js';
+import { DynamoDraftStore } from './drafts/dynamo.js';
+import { InMemoryDraftStore } from './drafts/memory.js';
+import type { DraftReader, DraftStore } from './drafts/types.js';
 import { ClaudeMatchReader } from './tournaments/claude.js';
 import { DynamoTournamentStore } from './tournaments/dynamo.js';
 import { InMemoryTournamentStore } from './tournaments/memory.js';
@@ -75,6 +79,19 @@ export function matchReaderFromEnv(env: NodeJS.ProcessEnv = process.env): MatchR
   return apiKey ? new ClaudeMatchReader(async () => apiKey) : undefined;
 }
 
+/** Draft boards (ADR 0021): DynamoDB in AWS, empty in memory locally. */
+export function draftStoreFromEnv(env: NodeJS.ProcessEnv = process.env): DraftStore {
+  return env.DRAFTS_TABLE ? new DynamoDraftStore(env.DRAFTS_TABLE) : new InMemoryDraftStore();
+}
+
+export function draftReaderFromEnv(env: NodeJS.ProcessEnv = process.env): DraftReader | undefined {
+  if (env.ANTHROPIC_KEY_PARAMETER) {
+    return new ClaudeDraftReader(apiKeyFromSsm(env.ANTHROPIC_KEY_PARAMETER));
+  }
+  const apiKey = env.ANTHROPIC_API_KEY;
+  return apiKey ? new ClaudeDraftReader(async () => apiKey) : undefined;
+}
+
 export function depsFromEnv(env: NodeJS.ProcessEnv = process.env): AppDeps {
   return {
     store: storeFromEnv(env),
@@ -105,6 +122,7 @@ export function depsFromEnv(env: NodeJS.ProcessEnv = process.env): AppDeps {
         showAudioInsights: env.AUDIO_INSIGHTS_PUBLIC === 'true',
       }),
     tournamentStore: tournamentStoreFromEnv(env),
+    draftStore: draftStoreFromEnv(env),
     allowedOrigins: env.ALLOWED_ORIGINS
       ? env.ALLOWED_ORIGINS.split(',').map((origin) => origin.trim())
       : undefined,

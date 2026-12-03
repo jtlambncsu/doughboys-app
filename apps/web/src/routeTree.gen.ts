@@ -13,6 +13,8 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as MeRouteImport } from './routes/me'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ChainsSlugRouteImport } from './routes/chains/$slug'
+import { Route as DraftsIndexRouteImport } from './routes/drafts/index'
+import { Route as DraftsIdRouteImport } from './routes/drafts/$id'
 import { Route as EpisodesIndexRouteImport } from './routes/episodes/index'
 import { Route as EpisodesSlugRouteImport } from './routes/episodes/$slug'
 import { Route as TournamentsIndexRouteImport } from './routes/tournaments/index'
@@ -36,6 +38,16 @@ const PrivacyRoute = PrivacyRouteImport.update({
 const ChainsSlugRoute = ChainsSlugRouteImport.update({
   id: '/chains/$slug',
   path: '/chains/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DraftsIndexRoute = DraftsIndexRouteImport.update({
+  id: '/drafts/',
+  path: '/drafts/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DraftsIdRoute = DraftsIdRouteImport.update({
+  id: '/drafts/$id',
+  path: '/drafts/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EpisodesIndexRoute = EpisodesIndexRouteImport.update({
@@ -64,8 +76,10 @@ export interface FileRoutesByFullPath {
   '/me': typeof MeRoute
   '/privacy': typeof PrivacyRoute
   '/chains/$slug': typeof ChainsSlugRoute
+  '/drafts/$id': typeof DraftsIdRoute
   '/episodes/$slug': typeof EpisodesSlugRoute
   '/tournaments/$slug': typeof TournamentsSlugRoute
+  '/drafts/': typeof DraftsIndexRoute
   '/episodes/': typeof EpisodesIndexRoute
   '/tournaments/': typeof TournamentsIndexRoute
 }
@@ -74,8 +88,10 @@ export interface FileRoutesByTo {
   '/me': typeof MeRoute
   '/privacy': typeof PrivacyRoute
   '/chains/$slug': typeof ChainsSlugRoute
+  '/drafts/$id': typeof DraftsIdRoute
   '/episodes/$slug': typeof EpisodesSlugRoute
   '/tournaments/$slug': typeof TournamentsSlugRoute
+  '/drafts': typeof DraftsIndexRoute
   '/episodes': typeof EpisodesIndexRoute
   '/tournaments': typeof TournamentsIndexRoute
 }
@@ -85,8 +101,10 @@ export interface FileRoutesById {
   '/me': typeof MeRoute
   '/privacy': typeof PrivacyRoute
   '/chains/$slug': typeof ChainsSlugRoute
+  '/drafts/$id': typeof DraftsIdRoute
   '/episodes/$slug': typeof EpisodesSlugRoute
   '/tournaments/$slug': typeof TournamentsSlugRoute
+  '/drafts/': typeof DraftsIndexRoute
   '/episodes/': typeof EpisodesIndexRoute
   '/tournaments/': typeof TournamentsIndexRoute
 }
@@ -97,8 +115,10 @@ export interface FileRouteTypes {
     | '/me'
     | '/privacy'
     | '/chains/$slug'
+    | '/drafts/$id'
     | '/episodes/$slug'
     | '/tournaments/$slug'
+    | '/drafts/'
     | '/episodes/'
     | '/tournaments/'
   fileRoutesByTo: FileRoutesByTo
@@ -107,8 +127,10 @@ export interface FileRouteTypes {
     | '/me'
     | '/privacy'
     | '/chains/$slug'
+    | '/drafts/$id'
     | '/episodes/$slug'
     | '/tournaments/$slug'
+    | '/drafts'
     | '/episodes'
     | '/tournaments'
   id:
@@ -117,8 +139,10 @@ export interface FileRouteTypes {
     | '/me'
     | '/privacy'
     | '/chains/$slug'
+    | '/drafts/$id'
     | '/episodes/$slug'
     | '/tournaments/$slug'
+    | '/drafts/'
     | '/episodes/'
     | '/tournaments/'
   fileRoutesById: FileRoutesById
@@ -128,8 +152,10 @@ export interface RootRouteChildren {
   MeRoute: typeof MeRoute
   PrivacyRoute: typeof PrivacyRoute
   ChainsSlugRoute: typeof ChainsSlugRoute
+  DraftsIdRoute: typeof DraftsIdRoute
   EpisodesSlugRoute: typeof EpisodesSlugRoute
   TournamentsSlugRoute: typeof TournamentsSlugRoute
+  DraftsIndexRoute: typeof DraftsIndexRoute
   EpisodesIndexRoute: typeof EpisodesIndexRoute
   TournamentsIndexRoute: typeof TournamentsIndexRoute
 }
@@ -162,6 +188,20 @@ declare module '@tanstack/react-router' {
       path: '/chains/$slug'
       fullPath: '/chains/$slug'
       preLoaderRoute: typeof ChainsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/drafts/': {
+      id: '/drafts/'
+      path: '/drafts'
+      fullPath: '/drafts/'
+      preLoaderRoute: typeof DraftsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/drafts/$id': {
+      id: '/drafts/$id'
+      path: '/drafts/$id'
+      fullPath: '/drafts/$id'
+      preLoaderRoute: typeof DraftsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/episodes/': {
@@ -200,8 +240,10 @@ const rootRouteChildren: RootRouteChildren = {
   MeRoute: MeRoute,
   PrivacyRoute: PrivacyRoute,
   ChainsSlugRoute: ChainsSlugRoute,
+  DraftsIdRoute: DraftsIdRoute,
   EpisodesSlugRoute: EpisodesSlugRoute,
   TournamentsSlugRoute: TournamentsSlugRoute,
+  DraftsIndexRoute: DraftsIndexRoute,
   EpisodesIndexRoute: EpisodesIndexRoute,
   TournamentsIndexRoute: TournamentsIndexRoute,
 }

@@ -28,3 +28,4 @@ New decision? Copy [`0000-template.md`](0000-template.md) to the next number.
 | [0018](0018-vercel-web-analytics.md)                | Visitor counts with Vercel Web Analytics (cookieless)             |
 | [0019](0019-details-from-the-audio.md)              | Food verdicts, What to order and score changes from transcripts   |
 | [0020](0020-leaderboard-score-and-plate-clubs.md)   | Visit-weighted leaderboard score; Platinum and Golden Plate Clubs |
+| [0021](0021-drafts.md)                              | Drafts: boards read from the wiki by Claude, their own section    |

@@ -1,6 +1,8 @@
 import {
   chainStoreFromEnv,
   classifierFromEnv,
+  draftReaderFromEnv,
+  draftStoreFromEnv,
   matchReaderFromEnv,
   storeFromEnv,
   tournamentStoreFromEnv,
@@ -17,6 +19,7 @@ export async function handler() {
     { store: chainStoreFromEnv(), classifier: classifierFromEnv() },
     new PodcastFeedSource(),
     { store: tournamentStoreFromEnv(), reader: matchReaderFromEnv() },
+    { store: draftStoreFromEnv(), reader: draftReaderFromEnv() },
   );
   console.log(JSON.stringify({ ...result, skipped: result.skipped.length }));
   return result;

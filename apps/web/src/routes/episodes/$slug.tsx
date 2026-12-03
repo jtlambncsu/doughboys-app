@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { ArrowLeft, ExternalLink } from 'lucide-react';
+import { ArrowLeft, ExternalLink, ListOrdered } from 'lucide-react';
 import { chainSlug } from '@doughboys-app/shared';
 import { episodeQueryOptions } from '@/api/queries';
 import { EpisodeInsights } from '@/features/audio/EpisodeInsights';
@@ -107,6 +107,20 @@ function EpisodePage() {
             ? 'Just released. Ratings, orders and quotes will appear once fans add this episode to the wiki, usually within a couple of weeks.'
             : 'The wiki has no ratings for this episode yet.'}
         </p>
+      )}
+
+      {episode.draft && (
+        <Link
+          to="/drafts/$id"
+          params={{ id: episode.draft.id }}
+          className="bg-card hover:bg-accent flex items-center gap-3 rounded-xl border p-3 transition"
+        >
+          <ListOrdered className="text-primary size-5 shrink-0" aria-hidden />
+          <span>
+            <span className="block font-medium">{episode.draft.topic} draft</span>
+            <span className="text-muted-foreground text-xs">See everyone’s picks</span>
+          </span>
+        </Link>
       )}
 
       {episode.details && <EpisodeExtras details={episode.details} />}

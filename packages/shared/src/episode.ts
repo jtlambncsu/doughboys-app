@@ -77,6 +77,8 @@ export const episodeSchema = z.object({
   alsoFromAudio: z.array(earlyRatingSchema).optional(),
   /** What they thought of the food, Snack or Wack, score changes, read from the audio (ADR 0019). */
   audioInsights: audioInsightsSchema.optional(),
+  /** The draft board for this episode, if it had a draft (ADR 0021). */
+  draft: z.object({ id: z.string(), topic: z.string() }).optional(),
   /** The plate club this visit earned (ADR 0020), worked out from `ratings` when served. */
   plate: plateSchema.optional(),
 });
