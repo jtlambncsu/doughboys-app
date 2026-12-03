@@ -56,6 +56,8 @@ describe('DynamoEpisodeStore', () => {
     const input = ddb.commandCalls(ScanCommand)[0]!.args[0].input;
     expect(Object.values(input.ExpressionAttributeNames!)).toContain('number');
     expect(Object.values(input.ExpressionAttributeNames!)).not.toContain('details');
+    // Ratings are read so each episode's plate can be worked out (ADR 0020).
+    expect(Object.values(input.ExpressionAttributeNames!)).toContain('ratings');
 
     expect(list.map((e) => e.slug)).toEqual(['new', 'old']);
     expect(list[0]).not.toHaveProperty('ratings');

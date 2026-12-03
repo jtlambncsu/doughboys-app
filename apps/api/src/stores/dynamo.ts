@@ -58,6 +58,8 @@ export class DynamoEpisodeStore implements EpisodeStore {
       'restaurant',
       'guests',
       'averageForks',
+      // Only to work out each episode's plate (ADR 0020); toSummary drops them.
+      'ratings',
       'wikiUrl',
       'source',
     ];
