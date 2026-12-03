@@ -172,11 +172,11 @@ aws lambda invoke --function-name "$FN" --cli-binary-format raw-in-base64-out --
 **Switch it on** once the scorecards look good: add the GitHub variable
 `EARLY_SCORES_PUBLIC` = `true` and re-run the deploy. Set it to `false` to hide them again.
 
-| Variable                | Value                                                            |
-| ----------------------- | ---------------------------------------------------------------- |
-| `EARLY_SCORES_PUBLIC`   | `true` to show early scores on the site. Default off.            |
-| `AUDIO_INSIGHTS_PUBLIC` | `true` to show food verdicts, What to order, score changes.      |
-| `EARLY_AUDIO_CAP_HOURS` | Optional. Most hours of audio transcribed per month, default 40. |
+| Variable                | Value                                                                                                                                         |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `EARLY_SCORES_PUBLIC`   | `true` to show early scores on the site. Default off.                                                                                         |
+| `AUDIO_INSIGHTS_PUBLIC` | `true` to show food verdicts, What to order, score changes.                                                                                   |
+| `EARLY_AUDIO_CAP_HOURS` | Optional. Most hours of audio transcribed per month, default 52. 12 of them are kept for new episodes: test runs on past episodes stop at 40. |
 
 **Details from the audio (ADR 0019):** the same Claude read also picks out what each person
 thought of each item, Snack or Wack and score changes. They're listed at the bottom of each

@@ -33,7 +33,8 @@ export async function handler(event: { numbers?: string[]; force?: boolean } = {
       reader: new LambdaReadTrigger(env.READ_FUNCTION!),
     },
     {
-      capMinutes: Number(env.EARLY_AUDIO_CAP_HOURS ?? 40) * 60,
+      capMinutes: Number(env.EARLY_AUDIO_CAP_HOURS ?? 52) * 60,
+      reserveMinutes: Number(env.EARLY_NEW_EPISODE_RESERVE_HOURS ?? 12) * 60,
       maxRunning: Number(env.EARLY_MAX_RUNNING ?? 1),
       ...(event.numbers && { numbers: event.numbers.map(String) }),
       ...(event.force && { force: true }),

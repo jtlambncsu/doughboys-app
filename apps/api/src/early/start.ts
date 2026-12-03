@@ -34,6 +34,11 @@ export interface StartDeps {
 export interface StartOptions {
   /** Audio minutes allowed per calendar month (UTC), across all runs. */
   capMinutes: number;
+  /**
+   * Of the cap, minutes only new episodes may use: test runs on episodes the wiki already
+   * scored stop at capMinutes - reserveMinutes, so they can't crowd out a new release.
+   */
+  reserveMinutes?: number;
   /** Transcriptions running at once. One fits any account's Fargate allowance. */
   maxRunning?: number;
   /** Test runs: queue these episode numbers, even if the wiki already has their scores. */
@@ -66,7 +71,14 @@ const isFresh = (record: EarlyRecord, now: Date) =>
  */
 export async function startTranscriptions(
   deps: StartDeps,
-  { capMinutes, maxRunning = 1, numbers, force = false, now = new Date() }: StartOptions,
+  {
+    capMinutes,
+    reserveMinutes = 0,
+    maxRunning = 1,
+    numbers,
+    force = false,
+    now = new Date(),
+  }: StartOptions,
 ): Promise<StartResult> {
   const result: StartResult = { queued: [], started: [], reread: [], lost: [], skipped: [] };
   const skip = (slug: string, reason: string) => result.skipped.push({ slug, reason });
@@ -204,7 +216,9 @@ export async function startTranscriptions(
       skip(record.slug, 'no audio url');
       continue;
     }
-    if (!(await deps.early.claimMinutes(month, record.audioMinutes, capMinutes))) {
+    // Test runs (episodes the wiki scored) leave the reserve for new episodes.
+    const limit = scored.has(record.slug) ? capMinutes - reserveMinutes : capMinutes;
+    if (!(await deps.early.claimMinutes(month, record.audioMinutes, limit))) {
       capped.push(record.slug);
       continue;
     }

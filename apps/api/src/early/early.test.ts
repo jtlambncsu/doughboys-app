@@ -162,6 +162,29 @@ describe('startTranscriptions', () => {
     expect(deps.runner.jobs).toHaveLength(1);
   });
 
+  it('keeps a reserve for new episodes that test runs cannot use', async () => {
+    const deps = setup(
+      [
+        episode('570', '2026-11-19'), // new
+        episode('500', '2025-01-01', { averageForks: 4 }), // test run
+      ],
+      [feedItem('570', 150), feedItem('500', 150)],
+    );
+    // 2,300 of 3,120 used; test runs stop at 2,400, new episodes at 3,120.
+    deps.early.usage.set('2026-11', 2300);
+    const options = { capMinutes: 3120, reserveMinutes: 720, maxRunning: 2 };
+
+    const test = await startTranscriptions(deps, { ...options, numbers: ['500'], now: NOW });
+    expect(test.started).toEqual([]);
+    expect(test.skipped).toContainEqual({
+      slug: 'Episode 500 with Someone',
+      reason: 'monthly cap reached',
+    });
+
+    const fresh = await startTranscriptions(deps, { ...options, now: NOW });
+    expect(fresh.started).toEqual(['Episode 570 with Someone']);
+  });
+
   it('gives the minutes back when a task cannot start, and tries again later', async () => {
     const deps = setup([episode('570', '2026-11-19')], [feedItem('570', 150)]);
     deps.runner.failNext = true;

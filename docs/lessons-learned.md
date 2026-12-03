@@ -345,3 +345,17 @@ deploy, as the conventions say.
 **Lesson:** A fake should behave like the real thing where it matters: if the real store
 returns partial records, so should the fake (or its contract should say so). And always hit
 the live API after a deploy, even when the change "only" adds a field.
+
+## A new episode waited behind test runs
+
+**Symptom:** A new episode was "queued" for hours and never started.
+
+**Cause:** The monthly audio cap was one pool. Test runs on past episodes (queued in bulk to
+check accuracy) used all of December's 40 hours by the 3rd. New episodes go to the front of
+the queue, but that doesn't help when there's nothing left to claim.
+
+**Fix:** Keep part of the cap for new episodes: test runs stop 12 hours short of it, and the
+default cap went from 40 to 52 so test runs keep what they had.
+
+**Lesson:** When one budget serves a must-have job and a nice-to-have one, give the must-have
+its own share; priority order alone doesn't protect it.

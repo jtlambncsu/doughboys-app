@@ -74,3 +74,10 @@ than the rest of the app. So I run open-source Whisper on Fargate Spot, one task
 behind a monthly cap enforced by an atomic DynamoDB counter, and have Claude turn the
 transcript into structured scores. Before showing anything, I backtested it against episodes
 the fan wiki already scored."
+
+## Update (2026-12-03): a reserve for new episodes
+
+Test runs on past episodes used up December's whole cap in three days, and the week's new
+episode then sat in the queue. The cap is now 52 hours by default, and test runs (episodes the
+wiki already scored) stop at 40: the last 12 hours (`EARLY_NEW_EPISODE_RESERVE_HOURS`, about
+five episodes) are kept for new releases.

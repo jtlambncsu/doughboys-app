@@ -273,7 +273,8 @@ export class ApiStack extends Stack {
       apiFn,
       public: props.earlyScoresPublic ?? false,
       insightsPublic: props.audioInsightsPublic ?? false,
-      capHours: props.earlyAudioCapHours ?? 40,
+      // 40 hours for anything plus 12 set aside for new episodes (ADR 0016).
+      capHours: props.earlyAudioCapHours ?? 52,
       alertsTopic: ops.alertsTopic,
       functionDefaults: shared,
       entry: repoPath,

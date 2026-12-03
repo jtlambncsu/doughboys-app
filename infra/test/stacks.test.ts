@@ -363,7 +363,7 @@ describe('early scores from audio (ADR 0016)', () => {
     template.hasResourceProperties('AWS::Lambda::Function', {
       Environment: {
         Variables: Match.objectLike({
-          EARLY_AUDIO_CAP_HOURS: '40',
+          EARLY_AUDIO_CAP_HOURS: '52',
           EARLY_MAX_RUNNING: '1',
           ECS_CONTAINER: 'Transcriber',
         }),
