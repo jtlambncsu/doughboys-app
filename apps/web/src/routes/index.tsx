@@ -2,28 +2,30 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { Repeat, Users } from 'lucide-react';
 import { z } from 'zod';
-import type { Chain } from '@doughboys-app/shared';
+import type { Chain, Plate } from '@doughboys-app/shared';
 import { chainsQueryOptions } from '@/api/queries';
 import { ChainLogo } from '@/components/ChainLogo';
 import { ForkScore } from '@/components/ForkScore';
 import { ForkTines } from '@/components/ForkTines';
 import { ListSkeleton } from '@/components/ListSkeleton';
+import { PlateBadge, PlateIcon, PlateTally } from '@/components/PlateBadge';
 import { LatestEpisode } from '@/features/leaderboard/LatestEpisode';
 import { Input } from '@/components/ui/input';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { rankChains, visitsLabel } from '@/lib/leaderboard';
+import { plateClubs, rankChains, visitsLabel } from '@/lib/leaderboard';
 import { matches } from '@/lib/search';
 import { cn } from '@/lib/utils';
 
 const showSchema = z.enum(['restaurants', 'all']);
-const sortSchema = z.enum(['rating', 'visits']);
+const sortSchema = z.enum(['score', 'visits', 'plates']);
 
 export const Route = createFileRoute('/')({
   // Filters live in the URL, so a view can be shared or bookmarked.
   validateSearch: z.object({
     q: z.string().optional(),
     show: showSchema.optional(),
-    sort: sortSchema.optional(),
+    // .catch: old links with ?sort=rating still open the default view.
+    sort: sortSchema.optional().catch(undefined),
   }),
   loader: ({ context }) => context.queryClient.ensureQueryData(chainsQueryOptions(context.api)),
   pendingComponent: ListSkeleton,
@@ -42,11 +44,11 @@ const PODIUM_TINTS = [
 
 function Leaderboard() {
   const { api } = Route.useRouteContext();
-  const { q = '', show = 'restaurants', sort = 'rating' } = Route.useSearch();
+  const { q = '', show = 'restaurants', sort = 'score' } = Route.useSearch();
   const navigate = Route.useNavigate();
   const { data: chains } = useSuspenseQuery(chainsQueryOptions(api));
 
-  const ranked = rankChains(chains, show, sort);
+  const ranked = rankChains(chains, show, sort === 'visits' ? 'visits' : 'score');
   const searching = q.trim() !== '';
   const shown = ranked.filter((chain) => matches(q, chain.name));
   // The podium is for browsing; while searching, show plain results.
@@ -62,7 +64,7 @@ function Leaderboard() {
           show: next.show === 'restaurants' ? undefined : showSchema.parse(next.show),
         }),
         ...(next.sort && {
-          sort: next.sort === 'rating' ? undefined : sortSchema.parse(next.sort),
+          sort: next.sort === 'score' ? undefined : sortSchema.parse(next.sort),
         }),
       }),
       replace: true,
@@ -75,7 +77,9 @@ function Leaderboard() {
         <p className="text-muted-foreground text-sm">
           {sort === 'visits'
             ? 'The places the Doughboys keep going back to.'
-            : 'Every chain the Doughboys have reviewed, by average fork rating.'}
+            : sort === 'plates'
+              ? 'Platinum: everyone gave 5 forks. Golden: everyone gave 4 or more. A chain is in a club if its most recent visit earned it.'
+              : 'Ranked by average fork rating, weighted by visits: a track record beats one great trip.'}
         </p>
       </div>
 
@@ -103,8 +107,9 @@ function Leaderboard() {
           onValueChange={(value) => value && setSearch({ sort: value })}
           aria-label="Sort by"
         >
-          <ToggleGroupItem value="rating">Top rated</ToggleGroupItem>
+          <ToggleGroupItem value="score">Top chains</ToggleGroupItem>
           <ToggleGroupItem value="visits">Most visited</ToggleGroupItem>
+          <ToggleGroupItem value="plates">Plate Club</ToggleGroupItem>
         </ToggleGroup>
       </div>
 
@@ -116,28 +121,34 @@ function Leaderboard() {
         onChange={(e) => setSearch({ q: e.target.value })}
       />
 
-      {shown.length === 0 && (
-        <p className="text-muted-foreground py-8 text-center">No chains match “{q}”.</p>
-      )}
+      {sort === 'plates' ? (
+        <PlateClubs chains={chains.filter((chain) => matches(q, chain.name))} show={show} q={q} />
+      ) : (
+        <>
+          {shown.length === 0 && (
+            <p className="text-muted-foreground py-8 text-center">No chains match “{q}”.</p>
+          )}
 
-      {podium.length > 0 && (
-        <ol aria-label="Top three" className="grid grid-cols-3 gap-2">
-          {podium.map((chain) => (
-            <li key={chain.slug}>
-              <PodiumCard chain={chain} sort={sort} />
-            </li>
-          ))}
-        </ol>
-      )}
+          {podium.length > 0 && (
+            <ol aria-label="Top three" className="grid grid-cols-3 gap-2">
+              {podium.map((chain) => (
+                <li key={chain.slug}>
+                  <PodiumCard chain={chain} sort={sort} />
+                </li>
+              ))}
+            </ol>
+          )}
 
-      {rest.length > 0 && (
-        <ol className="divide-y rounded-xl border" aria-label="Chains">
-          {rest.map((chain) => (
-            <li key={chain.slug}>
-              <ChainRow chain={chain} sort={sort} />
-            </li>
-          ))}
-        </ol>
+          {rest.length > 0 && (
+            <ol className="divide-y rounded-xl border" aria-label="Chains">
+              {rest.map((chain) => (
+                <li key={chain.slug}>
+                  <ChainRow chain={chain} sort={sort} />
+                </li>
+              ))}
+            </ol>
+          )}
+        </>
       )}
     </section>
   );
@@ -184,6 +195,7 @@ function PodiumCard({ chain, sort }: { chain: RankedChain; sort: string }) {
       </span>
       <ChainLogo name={chain.name} domain={chain.domain} size={48} />
       <span className="line-clamp-2 text-sm leading-tight font-medium">{chain.name}</span>
+      {chain.club && <PlateBadge plate={chain.club} compact />}
       <span className="mt-auto flex w-full flex-col items-center gap-1">
         <ForkScore value={chain.averageForks} />
         <ForkTines value={chain.averageForks} size={16} decorative className="justify-center" />
@@ -206,7 +218,10 @@ function ChainRow({ chain, sort }: { chain: RankedChain; sort: string }) {
       </span>
       <ChainLogo name={chain.name} domain={chain.domain} size={36} />
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-medium">{chain.name}</span>
+        <span className="flex items-center gap-1.5">
+          <span className="truncate font-medium">{chain.name}</span>
+          {chain.club && <PlateBadge plate={chain.club} compact />}
+        </span>
         <span className="flex flex-wrap gap-x-3">
           <VisitsBadge visits={chain.visits} emphasized={sort === 'visits'} />
           <FansScore chain={chain} />
@@ -217,5 +232,72 @@ function ChainRow({ chain, sort }: { chain: RankedChain; sort: string }) {
         <ForkTines value={chain.averageForks} size={14} decorative />
       </span>
     </Link>
+  );
+}
+
+const CLUBS: { plate: Plate; title: string; empty: string }[] = [
+  {
+    plate: 'platinum',
+    title: 'Platinum Plate Club',
+    empty: 'No chain’s latest visit got 5 forks from everyone.',
+  },
+  {
+    plate: 'golden',
+    title: 'Golden Plate Club',
+    empty: 'No chain’s latest visit got 4 forks or more from everyone.',
+  },
+];
+
+/** Both clubs' current members, with every plate each has earned (ADR 0020). */
+function PlateClubs({
+  chains,
+  show,
+  q,
+}: {
+  chains: Chain[];
+  show: 'restaurants' | 'all';
+  q: string;
+}) {
+  const clubs = plateClubs(chains, show);
+  return (
+    <div className="space-y-6">
+      {CLUBS.map(({ plate, title, empty }) => (
+        <section key={plate} aria-labelledby={`club-${plate}`} className="space-y-2">
+          <h2
+            id={`club-${plate}`}
+            className="font-heading flex items-center gap-2 text-lg font-semibold"
+          >
+            <PlateIcon plate={plate} className="size-5" />
+            {title}
+            <span className="text-muted-foreground text-sm font-normal">{clubs[plate].length}</span>
+          </h2>
+          {clubs[plate].length ? (
+            <ol aria-label={title} className="divide-y rounded-xl border">
+              {clubs[plate].map((chain) => (
+                <li key={chain.slug}>
+                  <Link
+                    to="/chains/$slug"
+                    params={{ slug: chain.slug }}
+                    className="hover:bg-accent flex items-center gap-3 px-3 py-2.5"
+                  >
+                    <ChainLogo name={chain.name} domain={chain.domain} size={36} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">{chain.name}</span>
+                      <PlateTally plates={chain.plates} className="text-muted-foreground" />
+                    </span>
+                    <span className="flex shrink-0 flex-col items-end gap-0.5">
+                      <ForkScore value={chain.averageForks} />
+                      <VisitsBadge visits={chain.visits} />
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="text-muted-foreground text-sm">{q ? `No chains match “${q}”.` : empty}</p>
+          )}
+        </section>
+      ))}
+    </div>
   );
 }

@@ -308,3 +308,22 @@ averages.
 
 **Lesson:** An independent second source (here, the audio) is a great test of the first. When
 a check fails, find out which side is wrong before "fixing" the new one.
+
+## Episodes with "?" in the title said "That page doesn't exist"
+
+**Symptom:** "White Sauces Part 1: Is It White?" showed the not-found page. So did about 30
+other episodes, all with a "?" or "/" in the title (like "Which Wich? with Josh Gondelman"
+or "Carl's Jr./Hardee's 4").
+
+**Cause:** Episode ids are wiki titles, and the web app asked for
+`/api/episodes/<title, URL-encoded>`. API Gateway (HTTP API) decodes `%3F` and `%2F` in the
+path before Lambda sees it, so the title came apart at the "?" or "/" and nothing matched.
+Tests use Express directly, so they never saw it. Chains didn't have this problem because
+their ids are slugs (`which-wich`); the comment on `chainSlug` already warned about it.
+
+**Fix:** The web app asks for `/api/episode?slug=<title>` instead. Query strings reach the
+app as sent. The old path route stays for titles without those characters.
+
+**Lesson:** Anything between the browser and your code can rewrite a URL. Keep free text
+out of URL paths, and test real data's awkward cases (here: every title with punctuation)
+against the deployed API, not just the local server.

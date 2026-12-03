@@ -58,6 +58,20 @@ describe('API', () => {
     expect(res.body.ratings[0]).toMatchObject({ person: 'Nick Wiger', forks: 4 });
   });
 
+  it('gets one episode by a query parameter, so titles with "?" and "/" work', async () => {
+    const odd = episode({ slug: 'White Sauces Part 1: Is It White?' });
+    const slash = episode({ slug: "Carl's Jr./Hardee's 4 with Stavros Halkias" });
+    const oddApp = createApp({ store: new InMemoryEpisodeStore([odd, slash]), cacheMs: 0 });
+    for (const { slug } of [odd, slash]) {
+      const res = await request(oddApp)
+        .get(`/api/episode?slug=${encodeURIComponent(slug)}`)
+        .expect(200);
+      expect(res.body.slug).toBe(slug);
+    }
+    await request(oddApp).get('/api/episode').expect(400);
+    await request(oddApp).get('/api/episode?slug=nope').expect(404);
+  });
+
   it('404s for an unknown episode or route', async () => {
     await request(app).get('/api/episodes/nope').expect(404);
     await request(app).get('/api/nope').expect(404);
@@ -308,5 +322,50 @@ describe('audio insights (ADR 0019)', () => {
         episode: { slug: elsewhere.slug, title: elsewhere.slug, releaseDate: '2026-11-12' },
       },
     ]);
+  });
+});
+
+describe('plate clubs and the visit-weighted score (ADR 0020)', () => {
+  const visit = (slug: string, date: string, forks: number[]) =>
+    episode({
+      slug,
+      restaurant: 'Popeyes',
+      releaseDate: date,
+      averageForks: forks.reduce((a, b) => a + b, 0) / forks.length,
+      ratings: forks.map((f, i) => ({
+        person: `P${i}`,
+        forks: f,
+        unit: 'forks' as const,
+        raw: `${f} forks`,
+        ordered: [],
+      })),
+    });
+  const plateApp = createApp({
+    store: new InMemoryEpisodeStore([
+      visit('Popeyes', '2016-01-01', [5, 5, 5]),
+      visit('Popeyes 2', '2019-01-01', [4, 4.5, 5]),
+      visit('Popeyes 3', '2023-01-01', [5, 5]),
+    ]),
+    cacheMs: 0,
+  });
+
+  it('marks each episode with the plate it earned', async () => {
+    const list = (await request(plateApp).get('/api/episodes').expect(200)).body as Episode[];
+    expect(list.map((e) => [e.slug, e.plate])).toEqual([
+      ['Popeyes 3', 'platinum'],
+      ['Popeyes 2', 'golden'],
+      ['Popeyes', 'platinum'],
+    ]);
+    const one = await request(plateApp).get('/api/episode?slug=Popeyes%202').expect(200);
+    expect(one.body.plate).toBe('golden');
+  });
+
+  it('counts plates and the current club on the leaderboard and the chain page', async () => {
+    const [chain] = (await request(plateApp).get('/api/chains').expect(200)).body;
+    expect(chain).toMatchObject({ plates: { platinum: 2, golden: 1 }, club: 'platinum' });
+    expect(chain.score).toBeTypeOf('number');
+    const page = await request(plateApp).get('/api/chains/popeyes').expect(200);
+    expect(page.body).toMatchObject({ plates: { platinum: 2, golden: 1 }, club: 'platinum' });
+    expect(page.body.episodes[1].plate).toBe('golden');
   });
 });

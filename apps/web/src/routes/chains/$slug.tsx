@@ -6,6 +6,7 @@ import { chainQueryOptions, chainRatingsQueryOptions } from '@/api/queries';
 import { ChainLogo } from '@/components/ChainLogo';
 import { ForkScore } from '@/components/ForkScore';
 import { ForkTines } from '@/components/ForkTines';
+import { PlateBadge, PlateTally } from '@/components/PlateBadge';
 import { ListSkeleton } from '@/components/ListSkeleton';
 import { Badge } from '@/components/ui/badge';
 import { ScoreChanges, WhatToOrder } from '@/features/audio/WhatToOrder';
@@ -66,6 +67,14 @@ function ChainPage() {
               {chain.ratedVisits !== chain.visits && ` · ${chain.ratedVisits} rated`}
             </span>
           </p>
+          {(chain.club || (chain.plates && (chain.plates.platinum || chain.plates.golden))) && (
+            <p className="flex flex-wrap items-center gap-2">
+              {chain.club && <PlateBadge plate={chain.club} />}
+              {chain.plates && (
+                <PlateTally plates={chain.plates} className="text-muted-foreground" />
+              )}
+            </p>
+          )}
         </div>
       </header>
 
@@ -172,6 +181,7 @@ function VisitCard({
           </p>
           <p className="font-medium">{episode.title}</p>
           {change !== undefined && <Change value={change} />}
+          {episode.plate && <PlateBadge plate={episode.plate} className="mt-1" />}
         </div>
         <div className="flex shrink-0 flex-col items-end gap-0.5">
           <ForkScore value={episode.averageForks} />

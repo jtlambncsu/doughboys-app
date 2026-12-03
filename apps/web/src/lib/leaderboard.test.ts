@@ -1,20 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import type { Chain } from '@doughboys-app/shared';
-import { rankChains } from './leaderboard';
+import { plateClubs, rankChains } from './leaderboard';
 
 const chain = (
   name: string,
   averageForks: number,
   visits: number,
   category?: Chain['category'],
+  extra: Partial<Chain> = {},
 ): Chain => ({
   slug: name.toLowerCase(),
   name,
   averageForks,
+  score: averageForks,
+  plates: { platinum: 0, golden: 0 },
   visits,
   ratedVisits: visits,
   latestEpisode: name,
   ...(category && { category }),
+  ...extra,
 });
 
 const chains = [
@@ -28,7 +32,7 @@ const chains = [
 
 describe('rankChains', () => {
   it('shows places (stores and unclassified chains too) but not products, ranked within the view', () => {
-    expect(rankChains(chains, 'restaurants', 'rating').map((c) => [c.rank, c.name])).toEqual([
+    expect(rankChains(chains, 'restaurants', 'score').map((c) => [c.rank, c.name])).toEqual([
       [1, 'Zankou'],
       [2, 'Albertsons'],
       [3, 'Taco Bell'],
@@ -45,5 +49,25 @@ describe('rankChains', () => {
       'Mangos',
       'Mystery',
     ]);
+  });
+});
+
+describe('plateClubs', () => {
+  it('lists current members of each club, most plates first, leaving out former members', () => {
+    const clubs = plateClubs(
+      [
+        chain('Once', 5, 1, 'restaurant', { club: 'platinum', plates: { platinum: 1, golden: 0 } }),
+        chain('Twice', 5, 2, 'restaurant', {
+          club: 'platinum',
+          plates: { platinum: 2, golden: 0 },
+        }),
+        chain('Gold', 4.5, 1, 'restaurant', { club: 'golden', plates: { platinum: 1, golden: 1 } }),
+        chain('Former', 3, 2, 'restaurant', { plates: { platinum: 1, golden: 0 } }),
+        chain('Mangos', 5, 1, 'produce', { club: 'platinum', plates: { platinum: 1, golden: 0 } }),
+      ],
+      'restaurants',
+    );
+    expect(clubs.platinum.map((c) => c.name)).toEqual(['Twice', 'Once']);
+    expect(clubs.golden.map((c) => c.name)).toEqual(['Gold']);
   });
 });

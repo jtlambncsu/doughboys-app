@@ -1,4 +1,4 @@
-import type { Episode, EpisodeSummary } from '@doughboys-app/shared';
+import { plateFor, type Episode, type EpisodeSummary } from '@doughboys-app/shared';
 
 /** Where episodes live. DynamoDB in AWS; in memory locally and in tests. */
 export interface EpisodeStore {
@@ -12,15 +12,17 @@ export interface EpisodeStore {
   deleteEpisodes(slugs: string[]): Promise<void>;
 }
 
+/** The list form of an episode: no per-person details, but the plate it earned (ADR 0020). */
 export function toSummary({
-  ratings: _ratings,
+  ratings,
   details: _details,
   early: _early,
   alsoFromAudio: _alsoFromAudio,
   audioInsights: _audioInsights,
   ...summary
 }: Episode): EpisodeSummary {
-  return summary;
+  const plate = plateFor(ratings);
+  return plate ? { ...summary, plate } : summary;
 }
 
 export function newestFirst(a: EpisodeSummary, b: EpisodeSummary) {

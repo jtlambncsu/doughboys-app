@@ -6,6 +6,7 @@ import { chainSlug, type EpisodeSummary } from '@doughboys-app/shared';
 import { chainsQueryOptions, episodesQueryOptions } from '@/api/queries';
 import { ChainLogo } from '@/components/ChainLogo';
 import { ForkScore } from '@/components/ForkScore';
+import { PlateBadge } from '@/components/PlateBadge';
 import { ForkTines } from '@/components/ForkTines';
 import { ListSkeleton } from '@/components/ListSkeleton';
 import { Button } from '@/components/ui/button';
@@ -162,7 +163,10 @@ function EpisodeRow({
         size={40}
       />
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-medium">{name}</span>
+        <span className="flex items-center gap-1.5">
+          <span className="truncate font-medium">{name}</span>
+          {episode.plate && <PlateBadge plate={episode.plate} compact />}
+        </span>
         <span className="text-muted-foreground block truncate text-xs">{details.join(' · ')}</span>
       </span>
       {score !== undefined ? (

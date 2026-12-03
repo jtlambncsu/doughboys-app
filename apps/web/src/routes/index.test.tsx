@@ -104,6 +104,62 @@ describe('leaderboard', () => {
   });
 });
 
+describe('plate clubs (ADR 0020)', () => {
+  const visit = (restaurant: string, date: string, forks: number[]) =>
+    db.add({
+      slug: `${restaurant} ${date}`,
+      restaurant,
+      releaseDate: date,
+      averageForks: forks.reduce((a, b) => a + b, 0) / forks.length,
+      ratings: forks.map((f, i) => ({
+        person: `P${i}`,
+        forks: f,
+        unit: 'forks' as const,
+        raw: `${f} forks`,
+        ordered: [],
+      })),
+    });
+
+  it('lists current members with every plate earned, and leaves out former members', async () => {
+    visit('Popeyes', '2016-01-01', [5, 5]);
+    visit('Popeyes', '2020-01-01', [5, 5, 5]);
+    visit('Popeyes', '2023-01-01', [4, 4.5]);
+    visit('In-N-Out Burger', '2018-01-01', [5, 5]);
+    visit('Arby’s', '2015-01-01', [5, 5]);
+    visit('Arby’s', '2024-01-01', [2, 3]);
+    const { router } = renderApp('/');
+
+    await userEvent.click(await screen.findByRole('radio', { name: 'Plate Club' }));
+    expect(router.state.location.search).toEqual({ sort: 'plates' });
+
+    const platinum = screen.getByRole('list', { name: 'Platinum Plate Club' });
+    expect(names(platinum)).toEqual(['In-N-Out Burger']);
+    const golden = screen.getByRole('list', { name: 'Golden Plate Club' });
+    expect(names(golden)).toEqual(['Popeyes']);
+    expect(
+      within(golden).getByLabelText('Platinum Plate 2 times, Golden Plate 1 time'),
+    ).toBeVisible();
+    expect(screen.queryByText('Arby’s')).not.toBeInTheDocument();
+  });
+
+  it('ranks a track record above one great visit', async () => {
+    visit('One Hit', '2020-01-01', [5, 5]);
+    for (const [i, f] of [4.5, 4.75, 4.5, 4.75].entries()) {
+      visit('Regular', `201${i}-01-01`, [f, f]);
+    }
+    for (const year of ['2019', '2021']) visit('Meh', `${year}-01-01`, [2, 2]);
+    renderApp('/');
+    const podium = await screen.findByRole('list', { name: 'Top three' });
+    expect(names(podium)).toEqual(['Regular', 'One Hit', 'Meh']);
+  });
+
+  it('still opens old links that sorted by rating', async () => {
+    seedBoard();
+    renderApp('/?sort=rating');
+    expect(await screen.findByRole('radio', { name: 'Top chains' })).toBeChecked();
+  });
+});
+
 describe('latest episode', () => {
   it('shows the newest episode above the leaderboard, with its score in forks', async () => {
     seedBoard();

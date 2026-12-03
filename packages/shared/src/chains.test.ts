@@ -22,17 +22,39 @@ describe('chainLeaderboard', () => {
       episode({ slug: 'c', restaurant: 'C' }), // never rated: left out
       episode({ slug: 'none', averageForks: 5 }), // no restaurant: left out
     ]);
+    const none = { platinum: 0, golden: 0 };
+    // Scores are pulled toward the overall average, 3.75 here.
     expect(board).toEqual([
       {
         slug: 'platinum',
         name: 'Platinum',
         averageForks: 5.5,
+        score: 4.33,
         visits: 1,
         ratedVisits: 1,
         latestEpisode: 'p',
+        plates: none,
       },
-      { slug: 'b', name: 'B', averageForks: 4.5, visits: 1, ratedVisits: 1, latestEpisode: 'b' },
-      { slug: 'a', name: 'A', averageForks: 2.5, visits: 3, ratedVisits: 2, latestEpisode: 'a3' },
+      {
+        slug: 'b',
+        name: 'B',
+        averageForks: 4.5,
+        score: 4,
+        visits: 1,
+        ratedVisits: 1,
+        latestEpisode: 'b',
+        plates: none,
+      },
+      {
+        slug: 'a',
+        name: 'A',
+        averageForks: 2.5,
+        score: 3.13,
+        visits: 3,
+        ratedVisits: 2,
+        latestEpisode: 'a3',
+        plates: none,
+      },
     ]);
   });
 
@@ -51,6 +73,66 @@ describe('chainLeaderboard', () => {
     expect(board[0]).toMatchObject({ category: 'restaurant', domain: 'tacobell.com' });
     expect(board[1]).toMatchObject({ category: 'produce' });
     expect(board[1]).not.toHaveProperty('domain');
+  });
+});
+
+describe('ranking by score (ADR 0020)', () => {
+  it('puts a track record above one perfect visit', () => {
+    const board = chainLeaderboard([
+      episode({ slug: 'once', restaurant: 'Once', averageForks: 5 }),
+      ...[4.5, 4.75, 4.5].map((f, i) =>
+        episode({ slug: `often${i}`, restaurant: 'Often', averageForks: f }),
+      ),
+      ...[2, 2.5, 3, 3].map((f, i) =>
+        episode({ slug: `meh${i}`, restaurant: 'Meh', averageForks: f }),
+      ),
+    ]);
+    expect(board.map((c) => c.name)).toEqual(['Often', 'Once', 'Meh']);
+  });
+});
+
+describe('plate clubs (ADR 0020)', () => {
+  it('counts every plate earned, with membership from the most recent rated visit', () => {
+    const [chain] = chainLeaderboard([
+      episode({
+        slug: '1',
+        restaurant: 'A',
+        averageForks: 5,
+        plate: 'platinum',
+        releaseDate: '2016-01-01',
+      }),
+      episode({
+        slug: '2',
+        restaurant: 'A',
+        averageForks: 4.5,
+        plate: 'golden',
+        releaseDate: '2018-01-01',
+      }),
+      episode({
+        slug: '3',
+        restaurant: 'A',
+        averageForks: 4,
+        plate: 'golden',
+        releaseDate: '2020-01-01',
+      }),
+      episode({ slug: '4', restaurant: 'A', releaseDate: '2024-01-01' }), // unrated: ignored
+    ]);
+    expect(chain).toMatchObject({ plates: { platinum: 1, golden: 2 }, club: 'golden' });
+  });
+
+  it('drops out of the club when the latest visit misses', () => {
+    const [chain] = chainLeaderboard([
+      episode({
+        slug: '1',
+        restaurant: 'A',
+        averageForks: 5,
+        plate: 'platinum',
+        releaseDate: '2016-01-01',
+      }),
+      episode({ slug: '2', restaurant: 'A', averageForks: 3, releaseDate: '2020-01-01' }),
+    ]);
+    expect(chain!.plates).toEqual({ platinum: 1, golden: 0 });
+    expect(chain).not.toHaveProperty('club');
   });
 });
 

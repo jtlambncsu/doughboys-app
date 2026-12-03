@@ -39,6 +39,8 @@ conventions; when in doubt, do what Puzzle Log does.
   `EARLY_SCORES_PUBLIC`. Test with the longest episodes, not typical ones.
 - Details from the audio (ADR 0019): the same Claude read picks out food verdicts, Snack or
   Wack and score changes (`audioInsightsSchema`); shown only with `AUDIO_INSIGHTS_PUBLIC`.
+- Leaderboard (ADR 0020): ranked by a visit-weighted score (`chainScore`); plate clubs from
+  `plateFor`, membership by each chain's latest rated visit.
 - Tournaments (ADR 0017): the list of March tournaments is in `packages/shared/src/tournaments.ts`
   (add each new one); Claude reads match results during the import (`apps/api/src/tournaments`).
 - Ideas for later are in `docs/ROADMAP.md`.
@@ -70,6 +72,8 @@ conventions; when in doubt, do what Puzzle Log does.
 - API code is bundled to CommonJS for Lambda: don't use `import.meta` in `apps/api/src`.
 - After infra changes deploy, verify against the live API (e.g. `curl` health and
   `/api/chains`, CORS preflight 2xx).
+- Never put free text (episode titles) in API URL paths: API Gateway decodes `%3F`/`%2F`.
+  Episodes are fetched with `/api/episode?slug=`.
 - New HTTP methods or request headers in the web client must also be added to API Gateway's
   `corsPreflight`. Tests can't catch this.
 - In the cloud sandbox, Node's `fetch` ignores the proxy: run the import with

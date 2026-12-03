@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type Response } from 'express';
 import {
   chainLeaderboard,
   chainSlug,
@@ -6,6 +6,9 @@ import {
   type AudioInsights,
   type EarlyScores,
   chainRow,
+  countPlates,
+  scorePrior,
+  withPlate,
   displayName,
   episodesByChain,
   type ChainDetail,
@@ -41,9 +44,11 @@ export function episodesRouter(
     );
   });
 
-  router.get('/episodes/:slug', async (req, res) => {
+  // One episode. Prefer /episode?slug=…: API Gateway decodes %3F and %2F in paths, so titles
+  // with "?" or "/" (about 30 of them) can't be sent in the path. Query strings arrive intact.
+  const episodeBySlug = async (slug: string, res: Response) => {
     const [found, allScores, allInsights] = await Promise.all([
-      store.getEpisode(req.params.slug),
+      store.getEpisode(slug),
       early(),
       insights(),
     ]);
@@ -52,7 +57,8 @@ export function episodesRouter(
       return;
     }
     const details = allInsights.get(found.slug);
-    const episode = details ? { ...found, audioInsights: details } : found;
+    const plated = withPlate(found);
+    const episode = details ? { ...plated, audioInsights: details } : plated;
     const scores = allScores.get(episode.slug);
     if (scores && episode.ratings.length === 0) {
       res.json({
@@ -69,7 +75,18 @@ export function episodesRouter(
         !episode.ratings.some((listed) => samePerson(listed.person, heard.person)),
     );
     res.json(extra.length ? { ...episode, alsoFromAudio: extra } : episode);
+  };
+
+  router.get('/episode', async (req, res) => {
+    const slug = req.query.slug;
+    if (typeof slug !== 'string' || !slug) {
+      res.status(400).json({ error: 'Add ?slug=' });
+      return;
+    }
+    await episodeBySlug(slug, res);
   });
+
+  router.get('/episodes/:slug', (req, res) => episodeBySlug(req.params.slug, res));
 
   router.get('/chains', async (_req, res) => {
     const [episodes, info, audience] = await Promise.all([list(), chainInfo(), catalog.audience()]);
@@ -109,10 +126,10 @@ export function episodesRouter(
       res.status(404).json({ error: 'Chain not found' });
       return;
     }
-    const full = (await store.getEpisodes(visits.map((v) => v.slug))).sort((a, b) =>
-      (a.releaseDate ?? '').localeCompare(b.releaseDate ?? ''),
-    );
-    const row = chainRow(slug, visits, info); // same figures as the leaderboard
+    const full = (await store.getEpisodes(visits.map((v) => v.slug)))
+      .map(withPlate)
+      .sort((a, b) => (a.releaseDate ?? '').localeCompare(b.releaseDate ?? ''));
+    const row = chainRow(slug, visits, info, scorePrior(episodes)); // same figures as the leaderboard
     const name = displayName(visits);
     const detail: ChainDetail = {
       slug,
@@ -123,6 +140,8 @@ export function episodesRouter(
       visits: full.length,
       ratedVisits: row?.ratedVisits ?? 0,
       episodes: full,
+      plates: countPlates(full),
+      ...(row?.club && { club: row.club }),
     };
     const records = tournamentRecords(tournaments, slug);
     if (records.length) detail.tournaments = records;

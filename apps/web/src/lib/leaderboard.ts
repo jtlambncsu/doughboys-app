@@ -1,7 +1,7 @@
 import type { Chain } from '@doughboys-app/shared';
 
 export type Show = 'restaurants' | 'all';
-export type Sort = 'rating' | 'visits';
+export type Sort = 'score' | 'visits';
 
 /** Products reviewed from a store shelf or a field, rather than a place you go to eat. */
 const PRODUCTS = new Set<Chain['category']>(['packaged_food', 'produce', 'drink']);
@@ -24,10 +24,26 @@ export function rankChains(chains: Chain[], show: Show, sort: Sort) {
         b.visits - a.visits || b.averageForks - a.averageForks || a.name.localeCompare(b.name),
     );
   }
-  // The API already sorts by rating.
+  // The API already sorts by score (ADR 0020).
   return visible.map((chain, index) => ({ ...chain, rank: index + 1 }));
 }
 
 export function visitsLabel(visits: number) {
   return visits === 1 ? '1 visit' : `${visits} visits`;
+}
+
+/**
+ * The Plate Club view (ADR 0020): chains in each club now (by their latest rated visit),
+ * most plates of that kind first.
+ */
+export function plateClubs(chains: Chain[], show: Show) {
+  const visible = show === 'restaurants' ? chains.filter(isRestaurant) : chains;
+  const club = (plate: 'platinum' | 'golden') =>
+    visible
+      .filter((c) => c.club === plate)
+      .sort(
+        (a, b) =>
+          b.plates[plate] - a.plates[plate] || b.score - a.score || a.name.localeCompare(b.name),
+      );
+  return { platinum: club('platinum'), golden: club('golden') };
 }

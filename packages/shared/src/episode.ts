@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { earlyRatingSchema, earlyScoresSchema } from './earlyScores.js';
 import { tournamentRecordSchema } from './tournaments.js';
+import { plateCountsSchema, plateSchema } from './plates.js';
 import { audioInsightsSchema, chainScoreChangeSchema, itemSummarySchema } from './audioInsights.js';
 
 /** One person's verdict at the end of an episode: what they ordered and their fork rating. */
@@ -76,6 +77,8 @@ export const episodeSchema = z.object({
   alsoFromAudio: z.array(earlyRatingSchema).optional(),
   /** What they thought of the food, Snack or Wack, score changes, read from the audio (ADR 0019). */
   audioInsights: audioInsightsSchema.optional(),
+  /** The plate club this visit earned (ADR 0020), worked out from `ratings` when served. */
+  plate: plateSchema.optional(),
 });
 export type Episode = z.infer<typeof episodeSchema>;
 
@@ -119,6 +122,15 @@ export const chainSchema = z.object({
   /** Unknown until it has been classified. */
   category: chainCategorySchema.optional(),
   domain: z.string().optional(),
+  /**
+   * What the leaderboard ranks by (ADR 0020): the average pulled toward the overall average
+   * until a chain has a few visits, so one great trip doesn't outrank a track record.
+   */
+  score: z.number(),
+  /** How many visits earned each plate (ADR 0020). */
+  plates: plateCountsSchema,
+  /** The plate club it's in now, from its most recent rated visit. */
+  club: plateSchema.optional(),
   /** Fans' score (ADR 0010). Present once anyone has rated; average null under 3 ratings. */
   audience: z.object({ average: z.number().nullable(), count: z.number() }).optional(),
 });
@@ -135,6 +147,8 @@ export const chainDetailSchema = z.object({
   visits: z.number(),
   ratedVisits: z.number(),
   episodes: z.array(episodeSchema),
+  plates: plateCountsSchema.optional(),
+  club: plateSchema.optional(),
   /** How it did in the March tournaments it played in (ADR 0017). */
   tournaments: z.array(tournamentRecordSchema).optional(),
   /** Every item's reception across visits read from the audio, best first (ADR 0019). */

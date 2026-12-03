@@ -3,6 +3,9 @@ import { setupServer } from 'msw/node';
 import {
   chainLeaderboard,
   chainRow,
+  countPlates,
+  scorePrior,
+  withPlate,
   displayName,
   episodesByChain,
   audienceScore,
@@ -74,8 +77,9 @@ export const db = {
       wikiUrl: `https://doughboys.fandom.com/wiki/${encodeURIComponent(episode.slug)}`,
       ...episode,
     };
-    this.episodes.set(full.slug, full);
-    return full;
+    const plated = withPlate(full);
+    this.episodes.set(plated.slug, plated);
+    return plated;
   },
   summaries() {
     return [...this.episodes.values()]
@@ -85,6 +89,7 @@ export const db = {
           details: _details,
           early: _early,
           alsoFromAudio: _audio,
+          audioInsights: _insights,
           ...summary
         }) => summary,
       )
@@ -96,6 +101,10 @@ export const handlers = [
   http.get('/api/episodes', () => HttpResponse.json(db.summaries())),
   http.get('/api/episodes/:slug', ({ params }) => {
     const episode = db.episodes.get(params.slug as string);
+    return episode ? HttpResponse.json(episode) : HttpResponse.json({}, { status: 404 });
+  }),
+  http.get('/api/episode', ({ request }) => {
+    const episode = db.episodes.get(new URL(request.url).searchParams.get('slug') ?? '');
     return episode ? HttpResponse.json(episode) : HttpResponse.json({}, { status: 404 });
   }),
   http.get('/api/chains', () =>
@@ -118,6 +127,7 @@ export const handlers = [
       slug,
       db.summaries().filter((e) => visits.some((v) => v.slug === e.slug)),
       db.chains,
+      scorePrior(db.summaries()),
     );
     return HttpResponse.json({
       slug,
@@ -128,6 +138,8 @@ export const handlers = [
       visits: episodes.length,
       ratedVisits: row?.ratedVisits ?? 0,
       episodes,
+      plates: countPlates(episodes),
+      ...(row?.club && { club: row.club }),
       ...(db.chainTournaments.has(slug) && { tournaments: db.chainTournaments.get(slug) }),
     });
   }),

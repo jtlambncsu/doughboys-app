@@ -287,3 +287,31 @@ describe('details from the audio (ADR 0019)', () => {
     expect(section).not.toHaveTextContent('Takis');
   });
 });
+
+describe('awkward titles and plates', () => {
+  it('opens episodes with "?" or "/" in the title', async () => {
+    db.add({ slug: 'White Sauces Part 1: Is It White?', series: 'double' });
+    db.add({ slug: "Carl's Jr./Hardee's 4 with Stavros Halkias", restaurant: "Carl's Jr." });
+    renderApp(`/episodes/${encodeURIComponent('White Sauces Part 1: Is It White?')}`);
+    expect(
+      await screen.findByRole('heading', { name: 'White Sauces Part 1: Is It White?', level: 1 }),
+    ).toBeInTheDocument();
+  });
+
+  it('shows the plate an episode earned', async () => {
+    db.add({
+      slug: 'Popeyes with Guest',
+      restaurant: 'Popeyes',
+      averageForks: 5,
+      ratings: [5, 5, 5].map((forks, i) => ({
+        person: `P${i}`,
+        forks,
+        unit: 'forks' as const,
+        raw: '5 forks',
+        ordered: [],
+      })),
+    });
+    renderApp(`/episodes/${encodeURIComponent('Popeyes with Guest')}`);
+    expect(await screen.findByText('Platinum Plate')).toBeInTheDocument();
+  });
+});

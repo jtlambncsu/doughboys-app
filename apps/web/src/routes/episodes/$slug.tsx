@@ -9,6 +9,7 @@ import { EpisodeExtras, Paragraphs, RelatedEpisodes } from '@/features/episodes/
 import { RatingCard } from '@/features/episodes/RatingCard';
 import { ForkScore } from '@/components/ForkScore';
 import { ForkTines } from '@/components/ForkTines';
+import { PlateBadge } from '@/components/PlateBadge';
 import { ListSkeleton } from '@/components/ListSkeleton';
 import { Badge } from '@/components/ui/badge';
 import { episodeLabel, formatDate } from '@/lib/format';
@@ -57,6 +58,7 @@ function EpisodePage() {
               Overall: <ForkScore value={episode.averageForks} />
             </span>
             <ForkTines value={episode.averageForks} size={22} decorative animate />
+            {episode.plate && <PlateBadge plate={episode.plate} />}
           </p>
         )}
       </header>
