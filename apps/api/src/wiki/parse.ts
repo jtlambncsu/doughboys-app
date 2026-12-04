@@ -3,6 +3,7 @@ import {
   averageForks,
   chainSlug,
   parseForks,
+  parseScore,
   seriesFor,
   type Episode,
   type EpisodeDetails,
@@ -70,11 +71,11 @@ function parseRatingRows(rows: Row[]): Rating[] {
     const scored = rest.filter((cell) => SCORE.test(cell));
     const raw = scored.at(-1) ?? rest.at(-1) ?? '';
     // A cell can hold several scores ("* 4 forks * 3 dinner plates"); forks/spoons come first.
-    const score = SCORE.exec(raw);
+    const score = parseScore(SCORE.exec(raw)?.[0] ?? raw);
     ratings.push({
       person,
-      forks: parseForks(score?.[0] ?? raw),
-      unit: /spoon/i.test(score?.[1] ?? '') ? 'spoons' : 'forks',
+      forks: score.value,
+      unit: score.unit,
       raw,
       ordered: rest.filter((cell) => cell !== raw && !scored.includes(cell)).flatMap(splitOrders),
     });

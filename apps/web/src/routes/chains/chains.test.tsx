@@ -67,6 +67,30 @@ describe('chain page', () => {
     );
   });
 
+  it("shows a theme month's unit, and no plate for scores out of 10", async () => {
+    db.chains.set("Trader Joe's", { name: "Trader Joe's", category: 'grocery', domain: null });
+    const carts = (person: string, forks: number) => ({
+      person,
+      forks,
+      unit: 'carts',
+      raw: `${forks} carts`,
+      ordered: [] as string[],
+    });
+    db.add({
+      slug: "Trader Joe's with John Hodgman and David Rees",
+      number: '258',
+      restaurant: "Trader Joe's",
+      releaseDate: '2020-07-02',
+      averageForks: 3.81,
+      ratings: [carts('Nick Wiger', 7.5), carts('Mike Mitchell', 7.5), carts('David Rees', 8)],
+    });
+    renderApp(chainUrl("Trader Joe's"));
+
+    const scores = await screen.findByRole('list', { name: 'Scores' });
+    expect(scores).toHaveTextContent('Nick 7.5 cartsMike 7.5 cartsDavid 8 carts');
+    expect(screen.queryByText(/Platinum/)).not.toBeInTheDocument();
+  });
+
   it('shows a score chart when there are several rated visits', async () => {
     seedTacoBell();
     renderApp(chainUrl('Taco Bell'));

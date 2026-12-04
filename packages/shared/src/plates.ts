@@ -17,14 +17,16 @@ export const PLATE_LABEL: Record<Plate, string> = {
 };
 
 /**
- * The plate an episode earned, from everyone's fork rating. Only fork-rated episodes count
- * (not spoons), at least two people need a number, and people without one are left out.
- * Joke scores above 5 count as 5.
+ * The plate an episode earned, from everyone's rating. Forks and a theme's stand-ins for them
+ * ("5 Umbrellas") count; ice cream's spoons don't. At least two people need a number, and
+ * people without one are left out. One joke score above 5 counts as 5, but when everyone is
+ * above 5 the episode used another scale (Grocery Store Month's 10 carts), so no plate.
  */
 export function plateFor(ratings: Pick<Rating, 'forks' | 'unit'>[]): Plate | undefined {
-  if (ratings.some((r) => r.unit !== 'forks')) return undefined;
-  const scores = ratings.flatMap((r) => (r.forks === null ? [] : [Math.min(r.forks, 5)]));
-  if (scores.length < 2) return undefined;
+  if (ratings.some((r) => r.unit === 'spoons')) return undefined;
+  const given = ratings.flatMap((r) => (r.forks === null ? [] : [r.forks]));
+  if (given.length < 2 || given.every((f) => f > 5)) return undefined;
+  const scores = given.map((f) => Math.min(f, 5));
   if (scores.every((s) => s === 5)) return 'platinum';
   if (scores.every((s) => s >= 4)) return 'golden';
   return undefined;

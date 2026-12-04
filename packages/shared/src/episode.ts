@@ -7,10 +7,16 @@ import { audioInsightsSchema, chainScoreChangeSchema, itemSummarySchema } from '
 /** One person's verdict at the end of an episode: what they ordered and their fork rating. */
 export const ratingSchema = z.object({
   person: z.string(),
-  /** Out of 5, or null when the wiki has no usable number (e.g. "-", "N/A"). */
+  /**
+   * The number given, or null when the wiki has none (e.g. "-", "N/A"). Usually out of 5, but
+   * theme months can use another scale (Grocery Store Month is out of 10 carts).
+   */
   forks: z.number().nullable(),
-  /** Ice cream episodes are rated in "Little Pink Spoons" instead of forks. */
-  unit: z.enum(['forks', 'spoons']),
+  /**
+   * What it was rated in: "forks", "spoons" (ice cream's "Little Pink Spoons"), or a theme's
+   * stand-in as the wiki writes it ("jugs", "Harolds", "carts").
+   */
+  unit: z.string(),
   /** The rating exactly as written on the wiki, e.g. "3.5 forks". */
   raw: z.string(),
   ordered: z.array(z.string()),

@@ -15,7 +15,7 @@ export function RatingCard({
 }: {
   person: string;
   forks: number | null;
-  unit: 'forks' | 'spoons';
+  unit: string;
   /** Shown instead of a number when there isn't one. */
   noScore?: string;
   ordered: string[];
@@ -40,7 +40,7 @@ export function RatingCard({
         ) : (
           <span className="flex shrink-0 flex-col items-end gap-1 leading-none">
             <ForkScore value={forks} unit={unit} />
-            {/* Forks on the 0-5 scale; spoons and joke scores stay as numbers. */}
+            {/* Forks on the 0-5 scale; spoons, theme units and joke scores stay as words. */}
             {unit === 'forks' && forks >= 0 && forks <= 5 && (
               <ForkTines value={forks} size={14} decorative />
             )}

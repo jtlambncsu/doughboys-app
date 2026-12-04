@@ -21,6 +21,17 @@ describe('plateFor', () => {
     expect(plateFor(forks(5, null))).toBeUndefined();
     expect(plateFor([...forks(5), { forks: 5, unit: 'spoons' }])).toBeUndefined();
   });
+
+  it("counts a theme's stand-ins for forks", () => {
+    expect(plateFor([5, 5, 5].map((f) => ({ forks: f, unit: 'Umbrellas' })))).toBe('platinum');
+  });
+
+  it('gives no plate when everyone scored above 5 (another scale, e.g. 10 carts)', () => {
+    // Trader Joe's in Grocery Store Month: 7.5, 7.5, 7.5 and 8 carts out of 10.
+    expect(plateFor(forks(7.5, 7.5, 7.5, 8))).toBeUndefined();
+    expect(plateFor(forks(10, 10, 10))).toBeUndefined();
+    expect(plateFor(forks(6, 6, 4))).toBe('golden');
+  });
 });
 
 describe('countPlates', () => {

@@ -6,6 +6,21 @@ const fixture = (name: string) =>
   readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8');
 
 describe('parseEpisodePage', () => {
+  it("reads a theme month's own unit and scale (Grocery Store Month: carts out of 10)", () => {
+    const episode = parseEpisodePage(
+      "Trader Joe's with John Hodgman and David Rees",
+      fixture('trader-joes.wiki'),
+    );
+    expect(episode?.ratings.map((r) => [r.forks, r.unit])).toEqual([
+      [7.5, 'carts'],
+      [7.5, 'carts'],
+      [7.5, 'carts'],
+      [8, 'carts'],
+    ]);
+    // Out of 10, so not an average in forks (the Restaurants page gives the converted 3.81).
+    expect(episode?.averageForks).toBeUndefined();
+  });
+
   it('reads the infobox and a plain ratings table', () => {
     const episode = parseEpisodePage('IHOP with Alison Agosti', fixture('ihop.wiki'));
     expect(episode).toMatchObject({

@@ -33,6 +33,15 @@ the episode page, and the club and tally on the chain page.
 Plates are worked out when served, not stored, so they're always in step with the ratings and
 need no re-import.
 
+### Update (December 2026): other units and scales
+
+Theme months swap forks for something else ("3.5 jugs", "4 Harolds"), and Grocery Store
+Month scored out of 10 carts (a basket is half a cart). Ratings now keep the unit as the wiki
+writes it. Stand-ins for forks count toward plates as before, and spoons still don't. An
+episode where _everyone_ scored above 5 was on another scale, so it gets no plate. (Trader
+Joe's 7.5/7.5/7.5/8 carts had been showing as a Platinum Plate.) One joke score above 5
+among normal ones still counts as 5.
+
 ## Alternatives considered
 
 - **A minimum number of visits:** simple, but hides most chains and makes an arbitrary cliff

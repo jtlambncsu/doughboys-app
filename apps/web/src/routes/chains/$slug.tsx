@@ -204,6 +204,8 @@ function VisitCard({
               <span className="font-semibold tabular-nums">
                 {rating.forks ?? (rating.raw || '–')}
               </span>
+              {/* Theme months rate in something else ("7.5 carts"); say what. */}
+              {rating.forks !== null && rating.unit !== 'forks' && ` ${rating.unit}`}
             </li>
           ))}
         </ul>

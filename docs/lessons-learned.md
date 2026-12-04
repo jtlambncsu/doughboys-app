@@ -359,3 +359,21 @@ default cap went from 40 to 52 so test runs keep what they had.
 
 **Lesson:** When one budget serves a must-have job and a nice-to-have one, give the must-have
 its own share; priority order alone doesn't protect it.
+
+## Trader Joe's got a Platinum Plate for 7.5 out of 10
+
+**Symptom:** Trader Joe's and Albertsons showed Platinum Plates while averaging 3.81 and 3
+forks.
+
+**Cause:** Grocery Store Month was scored out of 10 carts, not 5 forks. The parser looked
+for "forks" or "spoons", treated anything else as forks, and the plate rule capped "joke"
+scores above 5 at 5, so 7s became 5s. "7 carts and 1 basket" also lost its half cart.
+Listing every score on the wiki turned up about 70 different theme units ("jugs", "Harolds",
+"Twisted Metal on PS1 Discs"), all of which the app showed as "forks".
+
+**Fix:** Keep the unit as written (`parseScore`), add the basket, and give no plate when every
+score is above 5. A fixture from the real Trader Joe's page covers it.
+
+**Lesson:** A rule for odd values ("cap joke scores at 5") hides data from a different
+scale. Before writing a rule like that, list the real values; here one script over every
+page showed the whole range in a minute.

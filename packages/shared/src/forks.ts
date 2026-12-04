@@ -23,3 +23,38 @@ export function averageForks(ratings: { forks: number | null }[]): number | unde
   const mean = numbers.reduce((sum, f) => sum + f, 0) / numbers.length;
   return Math.round(mean * 100) / 100;
 }
+
+/**
+ * A score as the wiki writes it, in whatever the episode rated in. Most episodes use forks,
+ * ice cream ones "Little Pink Spoons", and theme months swap in a joke unit ("3.5 jugs",
+ * "4 Harolds", "7 carts and 1 basket"). Returns the number and the unit's words; the unit is
+ * "forks" or "spoons" for those, otherwise the words as written. A basket is half a cart, and
+ * sums ("5 fat + 0.5 low fat = 5.5 fats") use the total after "=".
+ */
+export function parseScore(raw: string): { value: number | null; unit: string } {
+  const text = raw.includes('=') ? raw.slice(raw.lastIndexOf('=') + 1) : raw;
+  const value = parseForks(text);
+  // The words after the number, up to anything that isn't a word (a bracket, a list, another number).
+  const words = /-?\d[\d.½¼¾]*\s*((?:[^\s\d(*,;=+/][^\s(*,;=+/]*\s*)*)/.exec(
+    text.replace(/\s*½/, '.5').replace(/\s*¼/, '.25').replace(/\s*¾/, '.75'),
+  )?.[1];
+  const unit = unitName(words ?? '');
+  const basket = /\band\s+(\d+(?:\.\d+)?)\s+baskets?\b/i.exec(text);
+  if (value !== null && basket && /^carts?$/i.test(unit)) {
+    return { value: value + Number(basket[1]) / 2, unit: 'carts' };
+  }
+  return { value, unit };
+}
+
+function unitName(words: string): string {
+  const unit = words
+    .replace(/\s+(and|out of|for|with)\b.*$/i, '')
+    .replace(/[\s.:!-]+$/, '')
+    .trim();
+  if (!unit || /^forks?$/i.test(unit)) return 'forks';
+  if (/^(little\s+pink\s+)?spoons?$/i.test(unit)) return 'spoons';
+  return unit.slice(0, 40);
+}
+
+/** True for forks (and blank units, which the wiki means as forks). */
+export const isForks = (unit: string) => unit === 'forks';
