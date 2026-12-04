@@ -24,9 +24,9 @@ export function RatingCard({
   fromAudio?: boolean;
 }) {
   return (
-    <Card className="gap-2 py-4">
-      <CardHeader className="flex flex-row items-start justify-between gap-2 px-4">
-        <div className="space-y-1">
+    <Card className="gap-3 py-4">
+      <CardHeader className="flex flex-row items-center justify-between gap-3 px-4">
+        <div className="min-w-0 space-y-1">
           <CardTitle className="text-base">{person}</CardTitle>
           {fromAudio && (
             <span className="bg-primary/10 text-primary inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium">
@@ -38,7 +38,7 @@ export function RatingCard({
         {forks === null ? (
           <span className="text-muted-foreground text-sm">{noScore || 'No rating'}</span>
         ) : (
-          <span className="flex shrink-0 flex-col items-end gap-0.5">
+          <span className="flex shrink-0 flex-col items-end gap-1 leading-none">
             <ForkScore value={forks} unit={unit} />
             {/* Forks on the 0-5 scale; spoons and joke scores stay as numbers. */}
             {unit === 'forks' && forks >= 0 && forks <= 5 && (
@@ -48,9 +48,9 @@ export function RatingCard({
         )}
       </CardHeader>
       {(ordered.length > 0 || footnote) && (
-        <CardContent className="space-y-1 px-4">
+        <CardContent className="space-y-2 border-t px-4 pt-3">
           {ordered.length > 0 && (
-            <ul className="text-muted-foreground list-disc space-y-0.5 pl-5 text-sm">
+            <ul className="text-muted-foreground marker:text-primary/50 list-disc space-y-1 pl-4 text-sm">
               {ordered.map((item, i) => (
                 <li key={i}>{item}</li>
               ))}
