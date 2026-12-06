@@ -369,3 +369,69 @@ describe('plate clubs and the visit-weighted score (ADR 0020)', () => {
     expect(page.body.episodes[1].plate).toBe('golden');
   });
 });
+
+describe('guests (ADR 0022)', () => {
+  const r = (person: string, forks: number) => ({
+    person,
+    forks,
+    unit: 'forks',
+    raw: `${forks} forks`,
+    ordered: [] as string[],
+  });
+  const guestApp = createApp({
+    store: new InMemoryEpisodeStore([
+      episode({
+        slug: 'Taco Bell 2 with Jon Gabrus',
+        restaurant: 'Taco Bell',
+        releaseDate: '2017-01-26',
+        guests: ['Jon Gabrus'],
+        ratings: [r('Nick Wiger', 5), r('Mike Mitchell', 4), r('Jon Gabrus', 5)],
+      }),
+      episode({
+        slug: 'Small Cheval with Jon Gabrus',
+        restaurant: 'Small Cheval',
+        releaseDate: '2019-04-11',
+        guests: ['Jon "The LGBTQanon Shaman" Gabrus', 'Christine Nangle #NangGang'],
+        ratings: [r('Nick Wiger', 4), r('Jon Gabrus', 4.5), r('Christine Nangle', 4.5)],
+      }),
+      episode({
+        slug: 'Wawa with Carl Tart and Christine Nangle',
+        restaurant: 'Wawa',
+        releaseDate: '2020-01-02',
+        guests: ['Carl Tart', 'Christine Nangle'],
+      }),
+    ]),
+    chainStore,
+    cacheMs: 0,
+  });
+
+  it('lists guests, most episodes first, with cleaned names and nicknames', async () => {
+    const res = await request(guestApp).get('/api/guests').expect(200);
+    expect(res.body.map((g: { id: string }) => g.id)).toEqual([
+      'christine-nangle',
+      'jon-gabrus',
+      'carl-tart',
+    ]);
+    expect(res.body[1]).toMatchObject({
+      name: 'Jon Gabrus',
+      nicknames: ['The LGBTQanon Shaman'],
+      appearances: 2,
+      series: { main: 2, double: 0, other: 0 },
+      first: '2017-01-26',
+      latest: '2019-04-11',
+    });
+  });
+
+  it("returns a guest's episodes, the scores they gave, and who they're on with", async () => {
+    const res = await request(guestApp).get('/api/guests/jon-gabrus').expect(200);
+    expect(res.body.episodes).toHaveLength(2);
+    expect(res.body.scores.map((s: { forks: number }) => s.forks)).toEqual([4.5, 5]);
+    expect(res.body.averageGiven).toBe(4.75);
+    expect(res.body.plates).toEqual({ platinum: 0, golden: 2 });
+    expect(res.body.oftenWith).toEqual([]);
+  });
+
+  it('404s for an unknown guest', async () => {
+    await request(guestApp).get('/api/guests/nobody').expect(404);
+  });
+});

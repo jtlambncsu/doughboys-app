@@ -19,6 +19,12 @@ export const chainsQueryOptions = (api: DoughboysApi) =>
 export const chainQueryOptions = (api: DoughboysApi, slug: string) =>
   queryOptions({ queryKey: ['chains', 'detail', slug], queryFn: () => api.chain(slug) });
 
+export const guestsQueryOptions = (api: DoughboysApi) =>
+  queryOptions({ queryKey: ['guests', 'list'], queryFn: api.guests });
+
+export const guestQueryOptions = (api: DoughboysApi, id: string) =>
+  queryOptions({ queryKey: ['guests', 'detail', id], queryFn: () => api.guest(id) });
+
 export const draftsQueryOptions = (api: DoughboysApi) =>
   queryOptions({ queryKey: ['drafts', 'list'], queryFn: api.drafts });
 

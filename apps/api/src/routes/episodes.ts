@@ -12,6 +12,8 @@ import {
   withPlate,
   displayName,
   episodesByChain,
+  guestDetail,
+  guestSummary,
   type ChainDetail,
 } from '@doughboys-app/shared';
 import type { Catalog } from '../catalog.js';
@@ -117,6 +119,22 @@ export function episodesRouter(
       return;
     }
     res.json(draft);
+  });
+
+  // Guests (ADR 0022): everyone, most episodes first; then one with their episodes and scores.
+  router.get('/guests', async (_req, res) => {
+    const guests = [...(await catalog.guests()).values()].map(guestSummary);
+    res.json(guests.sort((a, b) => b.appearances - a.appearances || a.name.localeCompare(b.name)));
+  });
+
+  router.get('/guests/:id', async (req, res) => {
+    const guest = (await catalog.guests()).get(req.params.id);
+    if (!guest) {
+      res.status(404).json({ error: 'Guest not found' });
+      return;
+    }
+    const full = await store.getEpisodes(guest.episodes.map((e) => e.slug));
+    res.json(guestDetail(guest, full));
   });
 
   // Tournaments (ADR 0017): the list without rounds, then one with everything.

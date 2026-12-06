@@ -7,3 +7,4 @@ export * from './tournaments.js';
 export * from './audioInsights.js';
 export * from './plates.js';
 export * from './drafts.js';
+export * from './guests.js';

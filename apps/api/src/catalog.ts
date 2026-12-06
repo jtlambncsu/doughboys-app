@@ -3,6 +3,8 @@ import {
   audienceScore,
   chainSlug,
   episodesByChain,
+  indexGuests,
+  type Guest,
   type AudienceScore,
   type AudioInsights,
   type ChainInfo,
@@ -115,8 +117,15 @@ export function createCatalog(
     return buildDrafts(list, stored);
   }, cacheMs);
 
+  // Guests (ADR 0022), derived from the episodes' guest lists.
+  const guests = cached(
+    async (): Promise<Map<string, Guest>> => indexGuests(await episodes()),
+    cacheMs,
+  );
+
   return {
     episodes,
+    guests,
     drafts,
     chainInfo,
     audience,

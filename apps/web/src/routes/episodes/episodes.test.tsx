@@ -70,7 +70,12 @@ describe('episode page', () => {
     expect(
       await screen.findByRole('heading', { name: 'IHOP with Alison Agosti' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('With Alison Agosti, Dave Ferguson')).toBeInTheDocument();
+    // Each guest links to their page (ADR 0022).
+    expect(screen.getByRole('link', { name: 'Alison Agosti' })).toHaveAttribute(
+      'href',
+      '/guests/alison-agosti',
+    );
+    expect(screen.getByRole('link', { name: 'Dave Ferguson' })).toBeInTheDocument();
     const ratings = screen.getByRole('region', { name: 'Ratings' });
     expect(within(ratings).getByText('Nick Wiger').closest('[data-slot=card]')).toHaveTextContent(
       'Nick Wiger4 forksCoffeeSplashberry',

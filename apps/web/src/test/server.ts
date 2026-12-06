@@ -2,6 +2,9 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import {
   chainLeaderboard,
+  guestDetail,
+  guestSummary,
+  indexGuests,
   chainRow,
   countPlates,
   scorePrior,
@@ -101,6 +104,20 @@ export const db = {
 };
 
 export const handlers = [
+  // Guests are derived from the episodes with the same shared code the API uses.
+  http.get('/api/guests', () =>
+    HttpResponse.json(
+      [...indexGuests(db.summaries()).values()]
+        .map(guestSummary)
+        .sort((a, b) => b.appearances - a.appearances || a.name.localeCompare(b.name)),
+    ),
+  ),
+  http.get('/api/guests/:id', ({ params }) => {
+    const guest = indexGuests(db.summaries()).get(String(params.id));
+    return guest
+      ? HttpResponse.json(guestDetail(guest, [...db.episodes.values()]))
+      : HttpResponse.json({ error: 'Guest not found' }, { status: 404 });
+  }),
   http.get('/api/drafts', () =>
     HttpResponse.json(
       db.drafts.map(({ format: _f, summary: _s, board: _b, ...summary }) => summary),

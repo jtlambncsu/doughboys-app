@@ -30,11 +30,14 @@ export function toIsoDate(text: string | undefined): string | undefined {
   return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString().slice(0, 10);
 }
 
-/** "Alison Agosti and Dave Ferguson", "A, B & C" → ["Alison Agosti", "Dave Ferguson"]. */
+/**
+ * "Alison Agosti and Dave Ferguson", "A, B & C" → ["Alison Agosti", "Dave Ferguson"]. A group
+ * with its members, "The Sloppy Boys (Jeff Dutton, Mike Hanford)", lists the group and each.
+ */
 function splitNames(text: string | undefined): string[] {
   if (!text) return [];
   return text
-    .split(/\s*(?:,|&|\band\b)\s*/)
+    .split(/\s*(?:,|&|\band\b|[()])\s*/)
     .map((name) => name.trim())
     .filter(Boolean);
 }

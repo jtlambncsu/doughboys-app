@@ -45,6 +45,9 @@ conventions; when in doubt, do what Puzzle Log does.
   (add each new one); Claude reads match results during the import (`apps/api/src/tournaments`).
 - Drafts (ADR 0021): pages tagged `[[Category:Draft]]`; Claude reads each board during the
   import (`apps/api/src/drafts`), cached by page hash in the Drafts table.
+- Guests (ADR 0022): derived from `Episode.guests` on read (`cleanGuest`, `indexGuests` in
+  `packages/shared/src/guests.ts`); duplicate spellings go in `GUEST_ALIASES`. No profiles:
+  the wiki has no guest pages.
 - Ideas for later are in `docs/ROADMAP.md`.
 - Shared: Zod schemas and pure logic in `packages/shared` (consumed as TypeScript source).
 - Infra: AWS CDK in `infra/`, deployed by GitHub Actions on pushes to `main` using OIDC.

@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { ArrowLeft, ExternalLink, ListOrdered } from 'lucide-react';
-import { chainSlug } from '@doughboys-app/shared';
+import { chainSlug, cleanGuest } from '@doughboys-app/shared';
 import { episodeQueryOptions } from '@/api/queries';
 import { EpisodeInsights } from '@/features/audio/EpisodeInsights';
 import { EarlyScores } from '@/features/episodes/EarlyScores';
@@ -50,7 +50,9 @@ function EpisodePage() {
           </Link>
         )}
         {episode.guests.length > 0 && (
-          <p className="text-muted-foreground text-sm">With {episode.guests.join(', ')}</p>
+          <p className="text-muted-foreground text-sm">
+            With <GuestLinks guests={episode.guests} />
+          </p>
         )}
         {episode.averageForks !== undefined && (
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -148,4 +150,27 @@ function EpisodePage() {
       {episode.details && <RelatedEpisodes slugs={episode.details.related} />}
     </article>
   );
+}
+
+/** The guests as the wiki lists them, each linked to their page (ADR 0022). */
+function GuestLinks({ guests }: { guests: string[] }) {
+  return guests.map((raw, i) => {
+    const guest = cleanGuest(raw);
+    return (
+      <span key={`${raw}-${i}`}>
+        {i > 0 && ', '}
+        {guest ? (
+          <Link
+            to="/guests/$id"
+            params={{ id: guest.id }}
+            className="text-foreground underline-offset-4 hover:underline"
+          >
+            {raw}
+          </Link>
+        ) : (
+          raw
+        )}
+      </span>
+    );
+  });
 }

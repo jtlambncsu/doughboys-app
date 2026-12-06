@@ -95,6 +95,13 @@ export type EpisodeSummary = Omit<
   Episode,
   'ratings' | 'details' | 'early' | 'alsoFromAudio' | 'audioInsights'
 >;
+export const episodeSummarySchema = episodeSchema.omit({
+  ratings: true,
+  details: true,
+  early: true,
+  alsoFromAudio: true,
+  audioInsights: true,
+});
 
 /** One row of the leaderboard. */
 /** What kind of place a "restaurant" from the wiki is. Some reviews aren't of restaurants. */

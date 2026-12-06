@@ -17,6 +17,8 @@ import { Route as DraftsIndexRouteImport } from './routes/drafts/index'
 import { Route as DraftsIdRouteImport } from './routes/drafts/$id'
 import { Route as EpisodesIndexRouteImport } from './routes/episodes/index'
 import { Route as EpisodesSlugRouteImport } from './routes/episodes/$slug'
+import { Route as GuestsIndexRouteImport } from './routes/guests/index'
+import { Route as GuestsIdRouteImport } from './routes/guests/$id'
 import { Route as TournamentsIndexRouteImport } from './routes/tournaments/index'
 import { Route as TournamentsSlugRouteImport } from './routes/tournaments/$slug'
 
@@ -60,6 +62,16 @@ const EpisodesSlugRoute = EpisodesSlugRouteImport.update({
   path: '/episodes/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const GuestsIndexRoute = GuestsIndexRouteImport.update({
+  id: '/guests/',
+  path: '/guests/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GuestsIdRoute = GuestsIdRouteImport.update({
+  id: '/guests/$id',
+  path: '/guests/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TournamentsIndexRoute = TournamentsIndexRouteImport.update({
   id: '/tournaments/',
   path: '/tournaments/',
@@ -78,9 +90,11 @@ export interface FileRoutesByFullPath {
   '/chains/$slug': typeof ChainsSlugRoute
   '/drafts/$id': typeof DraftsIdRoute
   '/episodes/$slug': typeof EpisodesSlugRoute
+  '/guests/$id': typeof GuestsIdRoute
   '/tournaments/$slug': typeof TournamentsSlugRoute
   '/drafts/': typeof DraftsIndexRoute
   '/episodes/': typeof EpisodesIndexRoute
+  '/guests/': typeof GuestsIndexRoute
   '/tournaments/': typeof TournamentsIndexRoute
 }
 export interface FileRoutesByTo {
@@ -90,9 +104,11 @@ export interface FileRoutesByTo {
   '/chains/$slug': typeof ChainsSlugRoute
   '/drafts/$id': typeof DraftsIdRoute
   '/episodes/$slug': typeof EpisodesSlugRoute
+  '/guests/$id': typeof GuestsIdRoute
   '/tournaments/$slug': typeof TournamentsSlugRoute
   '/drafts': typeof DraftsIndexRoute
   '/episodes': typeof EpisodesIndexRoute
+  '/guests': typeof GuestsIndexRoute
   '/tournaments': typeof TournamentsIndexRoute
 }
 export interface FileRoutesById {
@@ -103,9 +119,11 @@ export interface FileRoutesById {
   '/chains/$slug': typeof ChainsSlugRoute
   '/drafts/$id': typeof DraftsIdRoute
   '/episodes/$slug': typeof EpisodesSlugRoute
+  '/guests/$id': typeof GuestsIdRoute
   '/tournaments/$slug': typeof TournamentsSlugRoute
   '/drafts/': typeof DraftsIndexRoute
   '/episodes/': typeof EpisodesIndexRoute
+  '/guests/': typeof GuestsIndexRoute
   '/tournaments/': typeof TournamentsIndexRoute
 }
 export interface FileRouteTypes {
@@ -117,9 +135,11 @@ export interface FileRouteTypes {
     | '/chains/$slug'
     | '/drafts/$id'
     | '/episodes/$slug'
+    | '/guests/$id'
     | '/tournaments/$slug'
     | '/drafts/'
     | '/episodes/'
+    | '/guests/'
     | '/tournaments/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -129,9 +149,11 @@ export interface FileRouteTypes {
     | '/chains/$slug'
     | '/drafts/$id'
     | '/episodes/$slug'
+    | '/guests/$id'
     | '/tournaments/$slug'
     | '/drafts'
     | '/episodes'
+    | '/guests'
     | '/tournaments'
   id:
     | '__root__'
@@ -141,9 +163,11 @@ export interface FileRouteTypes {
     | '/chains/$slug'
     | '/drafts/$id'
     | '/episodes/$slug'
+    | '/guests/$id'
     | '/tournaments/$slug'
     | '/drafts/'
     | '/episodes/'
+    | '/guests/'
     | '/tournaments/'
   fileRoutesById: FileRoutesById
 }
@@ -154,9 +178,11 @@ export interface RootRouteChildren {
   ChainsSlugRoute: typeof ChainsSlugRoute
   DraftsIdRoute: typeof DraftsIdRoute
   EpisodesSlugRoute: typeof EpisodesSlugRoute
+  GuestsIdRoute: typeof GuestsIdRoute
   TournamentsSlugRoute: typeof TournamentsSlugRoute
   DraftsIndexRoute: typeof DraftsIndexRoute
   EpisodesIndexRoute: typeof EpisodesIndexRoute
+  GuestsIndexRoute: typeof GuestsIndexRoute
   TournamentsIndexRoute: typeof TournamentsIndexRoute
 }
 
@@ -218,6 +244,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EpisodesSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/guests/': {
+      id: '/guests/'
+      path: '/guests'
+      fullPath: '/guests/'
+      preLoaderRoute: typeof GuestsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/guests/$id': {
+      id: '/guests/$id'
+      path: '/guests/$id'
+      fullPath: '/guests/$id'
+      preLoaderRoute: typeof GuestsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tournaments/': {
       id: '/tournaments/'
       path: '/tournaments'
@@ -242,9 +282,11 @@ const rootRouteChildren: RootRouteChildren = {
   ChainsSlugRoute: ChainsSlugRoute,
   DraftsIdRoute: DraftsIdRoute,
   EpisodesSlugRoute: EpisodesSlugRoute,
+  GuestsIdRoute: GuestsIdRoute,
   TournamentsSlugRoute: TournamentsSlugRoute,
   DraftsIndexRoute: DraftsIndexRoute,
   EpisodesIndexRoute: EpisodesIndexRoute,
+  GuestsIndexRoute: GuestsIndexRoute,
   TournamentsIndexRoute: TournamentsIndexRoute,
 }
 export const routeTree = rootRouteImport
