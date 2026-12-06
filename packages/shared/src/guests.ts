@@ -14,7 +14,13 @@ import { countPlates, plateCountsSchema, plateFor } from './plates.js';
  * The crew, not guests: the hosts, and producers who are on nearly every episode (the wiki
  * lists them as guests on many Doubles). Add someone here to leave them off the guest pages.
  */
-const NOT_GUESTS = new Set(['nick-wiger', 'mike-mitchell', 'emma-erdbrink', 'amelia-marino']);
+const NOT_GUESTS = new Set([
+  'nick-wiger',
+  'mike-mitchell',
+  'emma-erdbrink',
+  'amelia-marino',
+  'casey-donahue', // worked on the show for a while
+]);
 
 /**
  * Other spellings of a guest, by `guestId`, mapped to the name to show. Only for real
