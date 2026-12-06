@@ -15,8 +15,16 @@ describe('cleanGuest', () => {
     expect(cleanGuest(raw)).toEqual({ id, name, ...(nickname && { nickname }) });
   });
 
-  it('skips placeholders and the hosts', () => {
-    for (const raw of ['???', '(none)', '-', 'Nick Wiger', 'Mike Mitchell']) {
+  it('skips placeholders, the hosts and the producers', () => {
+    for (const raw of [
+      '???',
+      '(none)',
+      '-',
+      'Nick Wiger',
+      'Mike Mitchell',
+      'Emma Erdbrink',
+      'Amelia Marino',
+    ]) {
       expect(cleanGuest(raw)).toBeUndefined();
     }
   });

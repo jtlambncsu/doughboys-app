@@ -26,7 +26,9 @@ Episodes name guests as fans write them on the wiki: "Alana Johnston 🔪", "Chr
 - **A guest is a slug of their cleaned name** (`guestId`, `cleanGuest` in
   `packages/shared/src/guests.ts`). Cleaning drops emoji, hashtags and brackets. It keeps a
   quoted or "aka" nickname separately, so pages can show it. It skips placeholders and the
-  hosts. Spellings that differ only in punctuation or case are one guest.
+  hosts and the producers who are on nearly every episode (Emma Erdbrink, Amelia Marino;
+  `NOT_GUESTS`), even where the wiki lists them as guests. Spellings that differ only in
+  punctuation or case are one guest.
 - **Real duplicates go in a short alias list** (`GUEST_ALIASES`): "Jessica McKenna" → "Jess
   McKenna", "Michael Blaiklock" → "Mookie Blaiklock", theme-month costumes ("Top Dog Evan
   Susser"). This works like the chain overrides.

@@ -10,8 +10,11 @@ import { countPlates, plateCountsSchema, plateFor } from './plates.js';
  * derived from their episodes; nothing is stored per guest.
  */
 
-/** The hosts are on every episode; specials sometimes list them among the guests. */
-const HOSTS = new Set(['nick-wiger', 'mike-mitchell']);
+/**
+ * The crew, not guests: the hosts, and producers who are on nearly every episode (the wiki
+ * lists them as guests on many Doubles). Add someone here to leave them off the guest pages.
+ */
+const NOT_GUESTS = new Set(['nick-wiger', 'mike-mitchell', 'emma-erdbrink', 'amelia-marino']);
 
 /**
  * Other spellings of a guest, by `guestId`, mapped to the name to show. Only for real
@@ -51,7 +54,7 @@ export function guestId(name: string) {
 /**
  * A guest as the wiki lists them, cleaned: emoji, hashtags and stray brackets dropped, and a
  * nickname in quotes taken out ("Jackie \"The Jackster\" Johnson"). Undefined for placeholders
- * ("???", "(none)") and the hosts.
+ * ("???", "(none)"), the hosts and the producers (`NOT_GUESTS`).
  */
 export function cleanGuest(
   raw: string,
@@ -65,7 +68,7 @@ export function cleanGuest(
     .replace(/\s+/g, ' ')
     .trim();
   const slug = guestId(name);
-  if (!/[a-z]{2}/.test(slug) || /^(none|unknown|tbd)$/.test(slug) || HOSTS.has(slug)) {
+  if (!/[a-z]{2}/.test(slug) || /^(none|unknown|tbd)$/.test(slug) || NOT_GUESTS.has(slug)) {
     return undefined;
   }
   const alias = GUEST_ALIASES[slug];
