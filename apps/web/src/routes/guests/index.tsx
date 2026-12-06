@@ -117,7 +117,7 @@ function Guests() {
                 <span className="text-muted-foreground text-sm font-normal">{group.note}</span>
               )}
             </h2>
-            <ul className="grid gap-2 sm:grid-cols-2">
+            <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {inGroup.map((guest) => (
                 <GuestRow key={guest.id} guest={guest} />
               ))}

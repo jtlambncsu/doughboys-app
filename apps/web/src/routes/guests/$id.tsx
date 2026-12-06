@@ -72,7 +72,7 @@ function GuestPage() {
         <div className="grid grid-cols-2 gap-3">
           {guest.averageGiven !== undefined && (
             <Card className="py-4">
-              <CardContent className="space-y-1 px-4">
+              <CardContent className="flex flex-col items-start gap-1.5 px-4">
                 <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
                   Their average
                 </p>
