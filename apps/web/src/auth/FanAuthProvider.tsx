@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { AuthProvider, useAuth } from 'react-oidc-context';
 import type { User } from 'oidc-client-ts';
 import { authEnabled, cognitoLogoutUrl, userManager } from './config';
 import { FanAuthContext, type FanAuth } from './fan';
+import { clearLinkedSignInRetry, retryLinkedSignIn } from './linking';
 
 /** Local development without Cognito: always signed in as the local API's dev fan. */
 const localDevFan: FanAuth = {
@@ -15,6 +16,11 @@ const localDevFan: FanAuth = {
 
 function CognitoFan({ children, onSignOut }: { children: ReactNode; onSignOut: () => void }) {
   const auth = useAuth();
+  // The first Google/Apple sign-in into an existing account needs one retry (ADR 0023).
+  const { error, signinRedirect } = auth;
+  useEffect(() => {
+    retryLinkedSignIn(error?.message, () => void signinRedirect({ state: { returnTo: '/' } }));
+  }, [error, signinRedirect]);
   const fan: FanAuth = {
     status: auth.isLoading ? 'loading' : auth.isAuthenticated ? 'signedIn' : 'signedOut',
     email: auth.user?.profile.email,
@@ -60,6 +66,7 @@ export function FanAuthProvider({
         // Cognito redirects back with ?code=…; drop it and return to where they were.
         const state = user?.state as { returnTo?: string } | undefined;
         const returnTo = state?.returnTo?.startsWith('/') ? state.returnTo : '/';
+        clearLinkedSignInRetry();
         window.history.replaceState({}, document.title, returnTo);
         onSignIn(returnTo);
       }}

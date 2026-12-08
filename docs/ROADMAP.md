@@ -9,7 +9,7 @@ Follow-ups:
 
 - **Reporting** is built (ADR 0014). Next: an admin view in the app to restore or delete
   reported reviews, instead of CloudShell commands.
-- **Google / Apple sign-in** as Cognito identity providers.
+- **Google / Apple sign-in** is built (ADR 0023); it turns on once each is set up.
 - Audience scores per episode, and sorting the leaderboard by fans' score.
 
 ## Logging visits (with what you ordered)

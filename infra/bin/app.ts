@@ -1,6 +1,12 @@
 import { App } from 'aws-cdk-lib';
 import { ApiStack } from '../lib/api-stack.js';
-import { assertOrigins, listSetting, optionalEmail, positiveInt } from '../lib/config.js';
+import {
+  assertOrigins,
+  federatedSignIn,
+  listSetting,
+  optionalEmail,
+  positiveInt,
+} from '../lib/config.js';
 import { GithubDeployStack } from '../lib/github-deploy-stack.js';
 
 const app = new App();
@@ -35,6 +41,8 @@ new ApiStack(app, 'DoughboysApi', {
   earlyScoresPublic: process.env.EARLY_SCORES_PUBLIC === 'true',
   earlyAudioCapHours: positiveInt(process.env.EARLY_AUDIO_CAP_HOURS, 'EARLY_AUDIO_CAP_HOURS'),
   audioInsightsPublic: process.env.AUDIO_INSIGHTS_PUBLIC === 'true',
+  // Google and Apple sign-in (ADR 0023), from GitHub variables once each is set up.
+  ...federatedSignIn(process.env),
 });
 
 /**

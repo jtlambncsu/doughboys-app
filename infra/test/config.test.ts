@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { assertOrigins, listSetting, optionalEmail, positiveInt } from '../lib/config.js';
+import {
+  assertOrigins,
+  federatedSignIn,
+  listSetting,
+  optionalEmail,
+  positiveInt,
+} from '../lib/config.js';
 
 describe('listSetting', () => {
   it('splits and trims a comma-separated value', () => {
@@ -45,5 +51,21 @@ describe('optionalEmail and positiveInt', () => {
     expect(positiveInt('25', 'X')).toBe(25);
     expect(() => positiveInt('0', 'X')).toThrow(/positive whole number/);
     expect(() => positiveInt('1.5', 'X')).toThrow(/positive whole number/);
+  });
+});
+
+describe('federatedSignIn', () => {
+  it('turns on each provider only when its IDs are set', () => {
+    expect(federatedSignIn({})).toEqual({});
+    expect(federatedSignIn({ GOOGLE_CLIENT_ID: ' abc ', APPLE_TEAM_ID: '' })).toEqual({
+      google: { clientId: 'abc' },
+    });
+    expect(
+      federatedSignIn({ APPLE_SERVICES_ID: 's', APPLE_TEAM_ID: 't', APPLE_KEY_ID: 'k' }),
+    ).toEqual({ apple: { servicesId: 's', teamId: 't', keyId: 'k' } });
+  });
+
+  it('rejects a half-done Apple setup', () => {
+    expect(() => federatedSignIn({ APPLE_SERVICES_ID: 's' })).toThrow(/APPLE_TEAM_ID/);
   });
 });

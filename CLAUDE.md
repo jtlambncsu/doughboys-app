@@ -30,6 +30,10 @@ conventions; when in doubt, do what Puzzle Log does.
   fallback (`ChainLogo`).
 - Fans: Cognito managed login (passwords + passkeys, ADR 0009) with `react-oidc-context`;
   ratings and profiles in DynamoDB (ADR 0010), routes in `apps/api/src/routes/fans.ts`.
+- Google and Apple sign-in (ADR 0023): optional Cognito providers, on when their GitHub
+  variables are set; secrets in Secrets Manager. The pre sign-up trigger links a verified
+  email to the existing account (`apps/api/src/ops/accountLinking.ts`); the web app retries
+  the first linked sign-in once (`auth/linking.ts`).
 - Guardrails (ADR 0013): daily sign-up cap (Cognito pre sign-up trigger), hourly stats,
   CloudWatch dashboard, email alarms and an AWS Budget (`infra/lib/ops.ts`, `apps/api/src/ops`).
 - Sign-in page look: `infra/branding/` (colors in `settings.json`, our SVG logos), applied

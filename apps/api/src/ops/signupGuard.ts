@@ -1,6 +1,7 @@
 import { ConditionalCheckFailedException, DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import type { PreSignUpTriggerEvent } from 'aws-lambda';
+import { providerOf, type AccountLinker } from './accountLinking.js';
 
 /** Thrown to Cognito, which shows the message on the sign-up page. */
 export class SignupsPausedError extends Error {
@@ -51,11 +52,33 @@ export class DynamoSignupCounter implements SignupCounter {
 /**
  * Cognito's pre sign-up trigger: refuses new accounts once today's cap is reached, so a bot
  * flood can't create thousands of accounts (and monthly-active-user charges). ADR 0013.
+ *
+ * A first Google or Apple sign-in (ADR 0023) with a verified email that already has an
+ * account is linked to it instead, so the fan keeps their ratings; that isn't a new account,
+ * so it isn't counted. Other first Google or Apple sign-ins count like any sign-up.
  */
-export function createSignupGuard(counter: SignupCounter, limit: number, now = () => new Date()) {
+export function createSignupGuard(
+  counter: SignupCounter,
+  limit: number,
+  now = () => new Date(),
+  linker?: AccountLinker,
+) {
   return async (event: PreSignUpTriggerEvent) => {
-    // Only self sign-up is capped; accounts created by an admin are deliberate.
-    if (event.triggerSource !== 'PreSignUp_SignUp') return event;
+    if (event.triggerSource === 'PreSignUp_ExternalProvider') {
+      const { email, email_verified: verified } = event.request.userAttributes;
+      const provider = providerOf(event.userName);
+      if (linker && provider && email && verified === 'true') {
+        const username = await linker.findAccount(event.userPoolId, email);
+        if (username) {
+          await linker.link(event.userPoolId, username, provider);
+          console.log(JSON.stringify({ message: 'Linked sign-in', provider: provider.name }));
+          return event;
+        }
+      }
+    } else if (event.triggerSource !== 'PreSignUp_SignUp') {
+      // Accounts created by an admin are deliberate.
+      return event;
+    }
     const day = now().toISOString().slice(0, 10);
     if (!(await counter.tryCount(day, limit))) {
       console.warn(JSON.stringify({ message: 'Sign-up refused: daily limit reached', day, limit }));

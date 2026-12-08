@@ -33,6 +33,12 @@ function Privacy() {
           anyone.
         </li>
         <li>
+          <strong>If you continue with Google or Apple,</strong> they tell Cognito your email
+          address and whether they’ve verified it. Nothing else: not your name, contacts or photo.
+          With Apple you can hide your email; Apple then gives us a private relay address. If your
+          verified email already has an account here, the two are joined, so you keep your ratings.
+        </li>
+        <li>
           <strong>What’s public:</strong> your display name, and your ratings, reviews and
           locations.
         </li>

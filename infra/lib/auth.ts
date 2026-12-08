@@ -1,4 +1,4 @@
-import { CfnOutput, Duration, Fn, RemovalPolicy, Stack } from 'aws-cdk-lib';
+import { CfnOutput, Duration, Fn, RemovalPolicy, SecretValue, Stack } from 'aws-cdk-lib';
 import {
   AccountRecovery,
   CfnManagedLoginBranding,
@@ -6,7 +6,11 @@ import {
   ManagedLoginVersion,
   OAuthScope,
   PasskeyUserVerification,
+  ProviderAttribute,
   UserPool,
+  UserPoolClientIdentityProvider,
+  UserPoolIdentityProviderApple,
+  UserPoolIdentityProviderGoogle,
   type UserPoolClient,
 } from 'aws-cdk-lib/aws-cognito';
 import { Construct } from 'constructs';
@@ -14,7 +18,15 @@ import { Construct } from 'constructs';
 export interface AuthProps {
   /** URLs of the web app. Sign-in redirects back to these (plus localhost for development). */
   webUrls: string[];
+  /** "Continue with Google" (ADR 0023): the OAuth client ID; the secret is in Secrets Manager. */
+  google?: { clientId: string };
+  /** "Continue with Apple" (ADR 0023): the Services ID, team and key IDs; the key is a secret. */
+  apple?: { servicesId: string; teamId: string; keyId: string };
 }
+
+/** Secrets Manager names for the providers' secrets, created once by hand (DEPLOYMENT.md). */
+export const GOOGLE_SECRET_NAME = 'doughboys-app/google-client-secret';
+export const APPLE_KEY_SECRET_NAME = 'doughboys-app/apple-private-key';
 
 /**
  * Accounts for fans who rate chains. AWS's managed login page handles sign-up, sign-in,
@@ -59,6 +71,44 @@ export class Auth extends Construct {
       removalPolicy: RemovalPolicy.RETAIN,
     });
 
+    // Google and Apple sign-in (ADR 0023), each only once it's set up. Both map the email and
+    // whether the provider verified it; the pre sign-up trigger links verified emails to
+    // existing accounts.
+    const providers: UserPoolClientIdentityProvider[] = [UserPoolClientIdentityProvider.COGNITO];
+    const federated = [];
+    if (props.google) {
+      federated.push(
+        new UserPoolIdentityProviderGoogle(this, 'Google', {
+          userPool: this.userPool,
+          clientId: props.google.clientId,
+          clientSecretValue: SecretValue.secretsManager(GOOGLE_SECRET_NAME),
+          scopes: ['openid', 'email'],
+          attributeMapping: {
+            email: ProviderAttribute.GOOGLE_EMAIL,
+            emailVerified: ProviderAttribute.GOOGLE_EMAIL_VERIFIED,
+          },
+        }),
+      );
+      providers.push(UserPoolClientIdentityProvider.GOOGLE);
+    }
+    if (props.apple) {
+      federated.push(
+        new UserPoolIdentityProviderApple(this, 'Apple', {
+          userPool: this.userPool,
+          clientId: props.apple.servicesId,
+          teamId: props.apple.teamId,
+          keyId: props.apple.keyId,
+          privateKeyValue: SecretValue.secretsManager(APPLE_KEY_SECRET_NAME),
+          scopes: ['email'],
+          attributeMapping: {
+            email: ProviderAttribute.APPLE_EMAIL,
+            emailVerified: ProviderAttribute.APPLE_EMAIL_VERIFIED,
+          },
+        }),
+      );
+      providers.push(UserPoolClientIdentityProvider.APPLE);
+    }
+
     const redirectUrls = [...new Set([...props.webUrls, 'http://localhost:5173'])].map((url) =>
       url.replace(/\/$/, ''),
     );
@@ -72,6 +122,7 @@ export class Auth extends Construct {
         callbackUrls: redirectUrls,
         logoutUrls: redirectUrls,
       },
+      supportedIdentityProviders: providers,
       // Don't reveal whether an email address has an account.
       preventUserExistenceErrors: true,
       accessTokenValidity: Duration.hours(1),
@@ -79,6 +130,9 @@ export class Auth extends Construct {
       refreshTokenValidity: Duration.days(30),
       enableTokenRevocation: true,
     });
+
+    // The client can only name providers that exist.
+    for (const provider of federated) this.client.node.addDependency(provider);
 
     const domain = this.userPool.addDomain('Domain', {
       cognitoDomain: { domainPrefix },

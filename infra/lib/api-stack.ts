@@ -12,7 +12,7 @@ import { NodejsFunction, type NodejsFunctionProps } from 'aws-cdk-lib/aws-lambda
 import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
 import { StringParameter } from 'aws-cdk-lib/aws-ssm';
 import type { Construct } from 'constructs';
-import { Auth } from './auth.js';
+import { Auth, type AuthProps } from './auth.js';
 import { LoginBranding } from './branding.js';
 import { EarlyScores } from './earlyScores.js';
 import { Ops } from './ops.js';
@@ -27,6 +27,9 @@ export interface ApiStackProps extends StackProps {
   allowedOrigins?: string[];
   /** Web app URLs that sign-in may redirect back to. Defaults to the allowed origins. */
   webUrls?: string[];
+  /** Google and Apple sign-in (ADR 0023), each on only once it's set up. */
+  google?: AuthProps['google'];
+  apple?: AuthProps['apple'];
   /** Where alarms and budget alerts go (ADR 0013). Without it, no alerts are created. */
   alertEmail?: string;
   /** Most self sign-ups per UTC day. Default 50: Cognito’s own email sender sends ~50 a day. */
@@ -89,7 +92,11 @@ export class ApiStack extends Stack {
     });
 
     // Fans' accounts (ADR 0009).
-    const auth = new Auth(this, 'Auth', { webUrls: props.webUrls ?? props.allowedOrigins ?? [] });
+    const auth = new Auth(this, 'Auth', {
+      webUrls: props.webUrls ?? props.allowedOrigins ?? [],
+      google: props.google,
+      apple: props.apple,
+    });
 
     // Fans' ratings: one per person per chain, so the key is (chain, user) and the database
     // itself enforces "one each". The byUser index lists a person's ratings ("My ratings")

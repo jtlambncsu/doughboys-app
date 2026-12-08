@@ -1,7 +1,9 @@
 import { CloudWatchClient, PutMetricDataCommand } from '@aws-sdk/client-cloudwatch';
 import {
+  AdminLinkProviderForUserCommand,
   CognitoIdentityProviderClient,
   DescribeUserPoolCommand,
+  ListUsersCommand,
 } from '@aws-sdk/client-cognito-identity-provider';
 import {
   ConditionalCheckFailedException,
@@ -19,6 +21,12 @@ import {
   type SignupCounter,
 } from './signupGuard.js';
 import { publishStats } from './stats.js';
+import {
+  CognitoAccountLinker,
+  providerOf,
+  type AccountLinker,
+  type Provider,
+} from './accountLinking.js';
 
 const event = (triggerSource: string) => ({ triggerSource }) as PreSignUpTriggerEvent;
 
@@ -116,6 +124,94 @@ describe('publishStats', () => {
         { MetricName: 'FansWithNames', Value: 9 },
         { MetricName: 'Ratings', Value: 7 },
       ],
+    });
+  });
+});
+
+describe('Google and Apple sign-in (ADR 0023)', () => {
+  const external = (userName: string, email: string, verified = 'true') =>
+    ({
+      triggerSource: 'PreSignUp_ExternalProvider',
+      userPoolId: 'pool',
+      userName,
+      request: { userAttributes: { email, email_verified: verified } },
+    }) as unknown as PreSignUpTriggerEvent;
+
+  class FakeLinker implements AccountLinker {
+    readonly links: [string, Provider][] = [];
+    constructor(private readonly accounts: Record<string, string>) {}
+    async findAccount(_pool: string, email: string) {
+      return this.accounts[email];
+    }
+    async link(_pool: string, username: string, provider: Provider) {
+      this.links.push([username, provider]);
+    }
+  }
+
+  it('links a verified email to the existing account, without counting a sign-up', async () => {
+    const counter = new FakeCounter();
+    const linker = new FakeLinker({ 'fan@example.com': 'abc-123' });
+    const guard = createSignupGuard(counter, 1, undefined, linker);
+    await guard(external('google_1098', 'fan@example.com'));
+    await guard(external('signinwithapple_001.ab', 'fan@example.com'));
+    expect(linker.links).toEqual([
+      ['abc-123', { name: 'Google', id: '1098' }],
+      ['abc-123', { name: 'SignInWithApple', id: '001.ab' }],
+    ]);
+    expect(counter.days.size).toBe(0);
+  });
+
+  it('never links an unverified email', async () => {
+    const linker = new FakeLinker({ 'fan@example.com': 'abc-123' });
+    const guard = createSignupGuard(new FakeCounter(), 5, undefined, linker);
+    await guard(external('google_1098', 'fan@example.com', 'false'));
+    expect(linker.links).toEqual([]);
+  });
+
+  it('counts a brand-new Google or Apple account toward the daily cap', async () => {
+    const guard = createSignupGuard(new FakeCounter(), 1, undefined, new FakeLinker({}));
+    await expect(guard(external('google_1', 'a@example.com'))).resolves.toBeDefined();
+    await expect(guard(external('google_2', 'b@example.com'))).rejects.toThrow(SignupsPausedError);
+  });
+
+  it('reads the provider from the username', () => {
+    expect(providerOf('google_1098')).toEqual({ name: 'Google', id: '1098' });
+    expect(providerOf('Facebook_1')).toBeUndefined();
+    expect(providerOf('plainuser')).toBeUndefined();
+  });
+});
+
+describe('CognitoAccountLinker', () => {
+  const cognito = mockClient(CognitoIdentityProviderClient);
+  beforeEach(() => cognito.reset());
+
+  it('finds only a verified password/passkey account, and links by Cognito_Subject', async () => {
+    cognito.on(ListUsersCommand).resolves({
+      Users: [
+        { Username: 'google_9', UserStatus: 'EXTERNAL_PROVIDER', Attributes: [] },
+        {
+          Username: 'abc-123',
+          UserStatus: 'CONFIRMED',
+          Attributes: [{ Name: 'email_verified', Value: 'true' }],
+        },
+      ],
+    });
+    const linker = new CognitoAccountLinker(new CognitoIdentityProviderClient({}));
+    expect(await linker.findAccount('pool', 'fan@example.com')).toBe('abc-123');
+    expect(cognito.commandCalls(ListUsersCommand)[0]!.args[0].input.Filter).toBe(
+      'email = "fan@example.com"',
+    );
+    expect(await linker.findAccount('pool', 'odd"@example.com')).toBeUndefined();
+
+    await linker.link('pool', 'abc-123', { name: 'Google', id: '1098' });
+    expect(cognito.commandCalls(AdminLinkProviderForUserCommand)[0]!.args[0].input).toEqual({
+      UserPoolId: 'pool',
+      DestinationUser: { ProviderName: 'Cognito', ProviderAttributeValue: 'abc-123' },
+      SourceUser: {
+        ProviderName: 'Google',
+        ProviderAttributeName: 'Cognito_Subject',
+        ProviderAttributeValue: '1098',
+      },
     });
   });
 });

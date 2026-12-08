@@ -95,6 +95,70 @@ variables, then redeploy the web app:
 
 Sign-in only redirects back to the `ALLOWED_ORIGINS` URLs and `http://localhost:5173`.
 
+### Google and Apple sign-in (ADR 0023)
+
+Each is optional and turns on when its GitHub variables are set. **Save the secret in
+Secrets Manager first**, then set the variables, then redeploy (push to `main`, or re-run
+the latest "CI" workflow). A variable without its secret makes the deploy fail. Each secret
+costs $0.40 a month.
+
+Both providers need the Cognito sign-in domain. In CloudShell:
+
+```sh
+aws cloudformation describe-stacks --stack-name DoughboysApi \
+  --query "Stacks[0].Outputs[?OutputKey=='CognitoDomain'].OutputValue" --output text
+```
+
+It looks like `https://doughboys-app-1a2b3c4d.auth.us-east-1.amazoncognito.com`. Below,
+`<domain>` is that URL and `<host>` is the same without `https://`.
+
+**Google** (free):
+
+1. In [Google Cloud Console](https://console.cloud.google.com), create a project (e.g.
+   "Doughboys App"). Open **Google Auth Platform**.
+2. **Branding**: app name "Doughboys App (unofficial fan app)", your support email, and
+   authorized domains `amazoncognito.com` and `doughboysapp.com`.
+3. **Audience**: External, then **Publish app**. With only the basic scopes (email,
+   openid) Google doesn't need to review it.
+4. **Clients** → Create client → Web application:
+   - Authorized JavaScript origins: `<domain>`
+   - Authorized redirect URIs: `<domain>/oauth2/idpresponse`
+5. Save the client secret (it's read without showing it or keeping it in history):
+
+   ```sh
+   read -rsp "Google client secret: " SECRET && echo && \
+     aws secretsmanager create-secret --name doughboys-app/google-client-secret \
+     --secret-string "$SECRET"; unset SECRET
+   ```
+
+6. Set the GitHub variable `GOOGLE_CLIENT_ID` to the client ID (it ends in
+   `.apps.googleusercontent.com`; it isn't secret), then redeploy.
+
+**Apple** (needs the Apple Developer Program, $99 a year). In
+[Certificates, IDs & Profiles](https://developer.apple.com/account/resources):
+
+1. **Identifiers** → App IDs → +: e.g. `com.doughboysapp.web`, with **Sign in with Apple**
+   ticked.
+2. **Identifiers** → Services IDs → +: e.g. `com.doughboysapp.signin`. Tick **Sign in with
+   Apple** → Configure: primary App ID from step 1, Domains `<host>`, Return URLs
+   `<domain>/oauth2/idpresponse`.
+3. **Keys** → +: tick **Sign in with Apple**, configure it with the App ID, and download
+   the `.p8` file (Apple lets you download it once). Note the **Key ID**. Your **Team ID**
+   is under Membership details.
+4. Upload the `.p8` to CloudShell (Actions → Upload file), then:
+
+   ```sh
+   aws secretsmanager create-secret --name doughboys-app/apple-private-key \
+     --secret-string file://AuthKey_XXXXXXXXXX.p8 && rm AuthKey_XXXXXXXXXX.p8
+   ```
+
+5. Set the GitHub variables `APPLE_SERVICES_ID` (from step 2), `APPLE_TEAM_ID` and
+   `APPLE_KEY_ID`, then redeploy.
+
+The sign-in page shows "Continue with Google" / "Continue with Apple" by itself; nothing
+changes in Vercel. To check linking, sign in with Google using the same email as an existing
+account: you should land on that account with its ratings.
+
 ### Guardrails and stats (ADR 0013)
 
 Add these GitHub variables (**Settings → Secrets and variables → Actions → Variables**), then

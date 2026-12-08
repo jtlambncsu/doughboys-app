@@ -461,3 +461,56 @@ describe('GithubDeployStack', () => {
     });
   });
 });
+
+describe('Google and Apple sign-in (ADR 0023)', () => {
+  const withProviders = Template.fromStack(
+    new ApiStack(new App(), 'Federated', {
+      allowedOrigins: ['https://forks.example'],
+      google: { clientId: 'google-client.apps.googleusercontent.com' },
+      apple: { servicesId: 'com.example.signin', teamId: 'TEAM123456', keyId: 'KEY1234567' },
+    }),
+  );
+
+  it('is off until set up: only Cognito sign-in', () => {
+    const plain = Template.fromStack(new ApiStack(new App(), 'Plain', {}));
+    plain.resourceCountIs('AWS::Cognito::UserPoolIdentityProvider', 0);
+    plain.hasResourceProperties('AWS::Cognito::UserPoolClient', {
+      SupportedIdentityProviders: ['COGNITO'],
+    });
+  });
+
+  it('adds both providers, with secrets from Secrets Manager (never in the template)', () => {
+    withProviders.hasResourceProperties('AWS::Cognito::UserPoolIdentityProvider', {
+      ProviderName: 'Google',
+      ProviderDetails: Match.objectLike({
+        client_id: 'google-client.apps.googleusercontent.com',
+        client_secret: Match.stringLikeRegexp(
+          'resolve:secretsmanager:doughboys-app/google-client-secret',
+        ),
+      }),
+      AttributeMapping: { email: 'email', email_verified: 'email_verified' },
+    });
+    withProviders.hasResourceProperties('AWS::Cognito::UserPoolIdentityProvider', {
+      ProviderName: 'SignInWithApple',
+      ProviderDetails: Match.objectLike({
+        private_key: Match.stringLikeRegexp(
+          'resolve:secretsmanager:doughboys-app/apple-private-key',
+        ),
+      }),
+    });
+    withProviders.hasResourceProperties('AWS::Cognito::UserPoolClient', {
+      SupportedIdentityProviders: ['COGNITO', 'Google', 'SignInWithApple'],
+    });
+  });
+
+  it('lets the sign-up trigger find and link accounts, and nothing more in Cognito', () => {
+    const policies = JSON.stringify(
+      withProviders.findResources('AWS::IAM::Policy', {
+        Properties: { Roles: [{ Ref: Match.stringLikeRegexp('SignupGuard') }] },
+      }),
+    );
+    expect(policies).toContain('cognito-idp:ListUsers');
+    expect(policies).toContain('cognito-idp:AdminLinkProviderForUser');
+    expect(policies).not.toMatch(/cognito-idp:Admin(Delete|Create|Update)/);
+  });
+});

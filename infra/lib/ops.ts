@@ -78,6 +78,21 @@ export class Ops extends Construct {
       logGroup: guardLogs,
     });
     signupCounts.grantReadWriteData(guard);
+    // Linking Google/Apple sign-ins to existing accounts (ADR 0023). The pool's ARN can't be
+    // named here (the pool depends on this trigger), so it's any pool in this account and
+    // region; the trigger only acts on the pool in its event.
+    guard.addToRolePolicy(
+      new PolicyStatement({
+        actions: ['cognito-idp:ListUsers', 'cognito-idp:AdminLinkProviderForUser'],
+        resources: [
+          Stack.of(this).formatArn({
+            service: 'cognito-idp',
+            resource: 'userpool',
+            resourceName: '*',
+          }),
+        ],
+      }),
+    );
     props.userPool.addTrigger(UserPoolOperation.PRE_SIGN_UP, guard);
 
     // --- Hourly stats for the dashboard: accounts, fans with names, ratings. ---
