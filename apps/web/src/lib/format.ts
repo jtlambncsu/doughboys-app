@@ -33,3 +33,10 @@ export function formatDay(iso: string | undefined) {
     timeZone: 'UTC',
   });
 }
+
+/** "2019", or "2023–2026" for a theme that comes back every year. */
+export function themeYears(theme: { first?: string; latest?: string }) {
+  const first = theme.first?.slice(0, 4);
+  const latest = theme.latest?.slice(0, 4);
+  return first && latest && first !== latest ? `${first}–${latest}` : first;
+}

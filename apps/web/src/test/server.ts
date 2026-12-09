@@ -5,6 +5,9 @@ import {
   guestDetail,
   guestSummary,
   indexGuests,
+  buildThemes,
+  compareHosts,
+  themeSummary,
   chainRow,
   countPlates,
   scorePrior,
@@ -87,6 +90,9 @@ export const db = {
     this.episodes.set(plated.slug, plated);
     return plated;
   },
+  ratings() {
+    return new Map([...this.episodes.values()].map((e) => [e.slug, e.ratings]));
+  },
   summaries() {
     return [...this.episodes.values()]
       .map(
@@ -104,7 +110,17 @@ export const db = {
 };
 
 export const handlers = [
-  // Guests are derived from the episodes with the same shared code the API uses.
+  // Themes, hosts and guests come from the episodes with the same shared code the API uses.
+  http.get('/api/themes', () =>
+    HttpResponse.json(buildThemes(db.summaries(), db.ratings()).map(themeSummary)),
+  ),
+  http.get('/api/themes/:slug', ({ params }) => {
+    const theme = buildThemes(db.summaries(), db.ratings()).find((t) => t.slug === params.slug);
+    return theme
+      ? HttpResponse.json(theme)
+      : HttpResponse.json({ error: 'Theme not found' }, { status: 404 });
+  }),
+  http.get('/api/hosts', () => HttpResponse.json(compareHosts(db.summaries(), db.ratings()))),
   http.get('/api/guests', () =>
     HttpResponse.json(
       [...indexGuests(db.summaries()).values()]

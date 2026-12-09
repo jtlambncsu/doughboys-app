@@ -52,6 +52,10 @@ conventions; when in doubt, do what Puzzle Log does.
 - Guests (ADR 0022): derived from `Episode.guests` on read (`cleanGuest`, `indexGuests` in
   `packages/shared/src/guests.ts`); duplicate spellings go in `GUEST_ALIASES`, crew (hosts, producers) in `NOT_GUESTS`. No profiles:
   the wiki has no guest pages.
+- Theme months (ADR 0024): the list is in `packages/shared/src/themes.ts` (add each new one);
+  grouped by title prefix on read, with their joke units.
+- Nick vs. Mitch (ADR 0025): `compareHosts` in `packages/shared/src/hosts.ts`; host names are
+  matched by surname, shared scores skipped.
 - Ideas for later are in `docs/ROADMAP.md`.
 - Shared: Zod schemas and pure logic in `packages/shared` (consumed as TypeScript source).
 - Infra: AWS CDK in `infra/`, deployed by GitHub Actions on pushes to `main` using OIDC.

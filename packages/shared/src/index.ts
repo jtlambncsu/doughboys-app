@@ -8,3 +8,5 @@ export * from './audioInsights.js';
 export * from './plates.js';
 export * from './drafts.js';
 export * from './guests.js';
+export * from './themes.js';
+export * from './hosts.js';

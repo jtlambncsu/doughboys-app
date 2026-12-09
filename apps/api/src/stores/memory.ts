@@ -28,6 +28,10 @@ export class InMemoryEpisodeStore implements EpisodeStore {
     return slugs.flatMap((slug) => this.episodes.get(slug) ?? []);
   }
 
+  async listRatings() {
+    return new Map([...this.episodes.values()].map((e) => [e.slug, e.ratings]));
+  }
+
   all() {
     return [...this.episodes.values()];
   }

@@ -7,7 +7,7 @@ import {
   GetCommand,
   paginateScan,
 } from '@aws-sdk/lib-dynamodb';
-import type { Episode } from '@doughboys-app/shared';
+import type { Episode, Rating } from '@doughboys-app/shared';
 
 type WriteRequest =
   | { PutRequest: { Item: Record<string, unknown> } }
@@ -76,6 +76,20 @@ export class DynamoEpisodeStore implements EpisodeStore {
       episodes.push(...((page.Items ?? []) as Episode[]));
     }
     return episodes.map(toSummary).sort(newestFirst);
+  }
+
+  async listRatings() {
+    // Just the slugs and rating rows: a much smaller scan than the full items.
+    const ratings = new Map<string, Rating[]>();
+    for await (const page of paginateScan(
+      { client: this.client },
+      { TableName: this.tableName, ProjectionExpression: 'slug, ratings' },
+    )) {
+      for (const item of (page.Items ?? []) as Pick<Episode, 'slug' | 'ratings'>[]) {
+        ratings.set(item.slug, item.ratings ?? []);
+      }
+    }
+    return ratings;
   }
 
   async getEpisode(slug: string) {

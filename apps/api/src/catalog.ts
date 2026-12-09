@@ -4,6 +4,10 @@ import {
   chainSlug,
   episodesByChain,
   indexGuests,
+  buildThemes,
+  compareHosts,
+  type Theme,
+  type HostComparison,
   type Guest,
   type AudienceScore,
   type AudioInsights,
@@ -123,9 +127,22 @@ export function createCatalog(
     cacheMs,
   );
 
+  // Theme months (ADR 0024) and Nick vs. Mitch (ADR 0025) need every episode's rating rows.
+  const ratings = cached(() => store.listRatings(), cacheMs);
+  const themes = cached(
+    async (): Promise<Theme[]> => buildThemes(await episodes(), await ratings()),
+    cacheMs,
+  );
+  const hosts = cached(
+    async (): Promise<HostComparison> => compareHosts(await episodes(), await ratings()),
+    cacheMs,
+  );
+
   return {
     episodes,
     guests,
+    themes,
+    hosts,
     drafts,
     chainInfo,
     audience,

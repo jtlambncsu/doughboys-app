@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as MeRouteImport } from './routes/me'
+import { Route as NickVsMitchRouteImport } from './routes/nick-vs-mitch'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ChainsSlugRouteImport } from './routes/chains/$slug'
 import { Route as DraftsIndexRouteImport } from './routes/drafts/index'
@@ -19,6 +20,8 @@ import { Route as EpisodesIndexRouteImport } from './routes/episodes/index'
 import { Route as EpisodesSlugRouteImport } from './routes/episodes/$slug'
 import { Route as GuestsIndexRouteImport } from './routes/guests/index'
 import { Route as GuestsIdRouteImport } from './routes/guests/$id'
+import { Route as ThemesIndexRouteImport } from './routes/themes/index'
+import { Route as ThemesSlugRouteImport } from './routes/themes/$slug'
 import { Route as TournamentsIndexRouteImport } from './routes/tournaments/index'
 import { Route as TournamentsSlugRouteImport } from './routes/tournaments/$slug'
 
@@ -30,6 +33,11 @@ const IndexRoute = IndexRouteImport.update({
 const MeRoute = MeRouteImport.update({
   id: '/me',
   path: '/me',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NickVsMitchRoute = NickVsMitchRouteImport.update({
+  id: '/nick-vs-mitch',
+  path: '/nick-vs-mitch',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacyRoute = PrivacyRouteImport.update({
@@ -72,6 +80,16 @@ const GuestsIdRoute = GuestsIdRouteImport.update({
   path: '/guests/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ThemesIndexRoute = ThemesIndexRouteImport.update({
+  id: '/themes/',
+  path: '/themes/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ThemesSlugRoute = ThemesSlugRouteImport.update({
+  id: '/themes/$slug',
+  path: '/themes/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TournamentsIndexRoute = TournamentsIndexRouteImport.update({
   id: '/tournaments/',
   path: '/tournaments/',
@@ -86,44 +104,53 @@ const TournamentsSlugRoute = TournamentsSlugRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/me': typeof MeRoute
+  '/nick-vs-mitch': typeof NickVsMitchRoute
   '/privacy': typeof PrivacyRoute
   '/chains/$slug': typeof ChainsSlugRoute
   '/drafts/$id': typeof DraftsIdRoute
   '/episodes/$slug': typeof EpisodesSlugRoute
   '/guests/$id': typeof GuestsIdRoute
+  '/themes/$slug': typeof ThemesSlugRoute
   '/tournaments/$slug': typeof TournamentsSlugRoute
   '/drafts/': typeof DraftsIndexRoute
   '/episodes/': typeof EpisodesIndexRoute
   '/guests/': typeof GuestsIndexRoute
+  '/themes/': typeof ThemesIndexRoute
   '/tournaments/': typeof TournamentsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/me': typeof MeRoute
+  '/nick-vs-mitch': typeof NickVsMitchRoute
   '/privacy': typeof PrivacyRoute
   '/chains/$slug': typeof ChainsSlugRoute
   '/drafts/$id': typeof DraftsIdRoute
   '/episodes/$slug': typeof EpisodesSlugRoute
   '/guests/$id': typeof GuestsIdRoute
+  '/themes/$slug': typeof ThemesSlugRoute
   '/tournaments/$slug': typeof TournamentsSlugRoute
   '/drafts': typeof DraftsIndexRoute
   '/episodes': typeof EpisodesIndexRoute
   '/guests': typeof GuestsIndexRoute
+  '/themes': typeof ThemesIndexRoute
   '/tournaments': typeof TournamentsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/me': typeof MeRoute
+  '/nick-vs-mitch': typeof NickVsMitchRoute
   '/privacy': typeof PrivacyRoute
   '/chains/$slug': typeof ChainsSlugRoute
   '/drafts/$id': typeof DraftsIdRoute
   '/episodes/$slug': typeof EpisodesSlugRoute
   '/guests/$id': typeof GuestsIdRoute
+  '/themes/$slug': typeof ThemesSlugRoute
   '/tournaments/$slug': typeof TournamentsSlugRoute
   '/drafts/': typeof DraftsIndexRoute
   '/episodes/': typeof EpisodesIndexRoute
   '/guests/': typeof GuestsIndexRoute
+  '/themes/': typeof ThemesIndexRoute
   '/tournaments/': typeof TournamentsIndexRoute
 }
 export interface FileRouteTypes {
@@ -131,58 +158,70 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/me'
+    | '/nick-vs-mitch'
     | '/privacy'
     | '/chains/$slug'
     | '/drafts/$id'
     | '/episodes/$slug'
     | '/guests/$id'
+    | '/themes/$slug'
     | '/tournaments/$slug'
     | '/drafts/'
     | '/episodes/'
     | '/guests/'
+    | '/themes/'
     | '/tournaments/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/me'
+    | '/nick-vs-mitch'
     | '/privacy'
     | '/chains/$slug'
     | '/drafts/$id'
     | '/episodes/$slug'
     | '/guests/$id'
+    | '/themes/$slug'
     | '/tournaments/$slug'
     | '/drafts'
     | '/episodes'
     | '/guests'
+    | '/themes'
     | '/tournaments'
   id:
     | '__root__'
     | '/'
     | '/me'
+    | '/nick-vs-mitch'
     | '/privacy'
     | '/chains/$slug'
     | '/drafts/$id'
     | '/episodes/$slug'
     | '/guests/$id'
+    | '/themes/$slug'
     | '/tournaments/$slug'
     | '/drafts/'
     | '/episodes/'
     | '/guests/'
+    | '/themes/'
     | '/tournaments/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   MeRoute: typeof MeRoute
+  NickVsMitchRoute: typeof NickVsMitchRoute
   PrivacyRoute: typeof PrivacyRoute
   ChainsSlugRoute: typeof ChainsSlugRoute
   DraftsIdRoute: typeof DraftsIdRoute
   EpisodesSlugRoute: typeof EpisodesSlugRoute
   GuestsIdRoute: typeof GuestsIdRoute
+  ThemesSlugRoute: typeof ThemesSlugRoute
   TournamentsSlugRoute: typeof TournamentsSlugRoute
   DraftsIndexRoute: typeof DraftsIndexRoute
   EpisodesIndexRoute: typeof EpisodesIndexRoute
   GuestsIndexRoute: typeof GuestsIndexRoute
+  ThemesIndexRoute: typeof ThemesIndexRoute
   TournamentsIndexRoute: typeof TournamentsIndexRoute
 }
 
@@ -200,6 +239,13 @@ declare module '@tanstack/react-router' {
       path: '/me'
       fullPath: '/me'
       preLoaderRoute: typeof MeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/nick-vs-mitch': {
+      id: '/nick-vs-mitch'
+      path: '/nick-vs-mitch'
+      fullPath: '/nick-vs-mitch'
+      preLoaderRoute: typeof NickVsMitchRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacy': {
@@ -258,6 +304,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GuestsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/themes/': {
+      id: '/themes/'
+      path: '/themes'
+      fullPath: '/themes/'
+      preLoaderRoute: typeof ThemesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/themes/$slug': {
+      id: '/themes/$slug'
+      path: '/themes/$slug'
+      fullPath: '/themes/$slug'
+      preLoaderRoute: typeof ThemesSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tournaments/': {
       id: '/tournaments/'
       path: '/tournaments'
@@ -278,15 +338,18 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   MeRoute: MeRoute,
+  NickVsMitchRoute: NickVsMitchRoute,
   PrivacyRoute: PrivacyRoute,
   ChainsSlugRoute: ChainsSlugRoute,
   DraftsIdRoute: DraftsIdRoute,
   EpisodesSlugRoute: EpisodesSlugRoute,
   GuestsIdRoute: GuestsIdRoute,
+  ThemesSlugRoute: ThemesSlugRoute,
   TournamentsSlugRoute: TournamentsSlugRoute,
   DraftsIndexRoute: DraftsIndexRoute,
   EpisodesIndexRoute: EpisodesIndexRoute,
   GuestsIndexRoute: GuestsIndexRoute,
+  ThemesIndexRoute: ThemesIndexRoute,
   TournamentsIndexRoute: TournamentsIndexRoute,
 }
 export const routeTree = rootRouteImport

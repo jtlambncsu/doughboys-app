@@ -22,6 +22,15 @@ export const chainQueryOptions = (api: DoughboysApi, slug: string) =>
 export const guestsQueryOptions = (api: DoughboysApi) =>
   queryOptions({ queryKey: ['guests', 'list'], queryFn: api.guests });
 
+export const themesQueryOptions = (api: DoughboysApi) =>
+  queryOptions({ queryKey: ['themes', 'list'], queryFn: api.themes });
+
+export const themeQueryOptions = (api: DoughboysApi, slug: string) =>
+  queryOptions({ queryKey: ['themes', 'detail', slug], queryFn: () => api.theme(slug) });
+
+export const hostsQueryOptions = (api: DoughboysApi) =>
+  queryOptions({ queryKey: ['hosts'], queryFn: api.hosts });
+
 export const guestQueryOptions = (api: DoughboysApi, id: string) =>
   queryOptions({ queryKey: ['guests', 'detail', id], queryFn: () => api.guest(id) });
 

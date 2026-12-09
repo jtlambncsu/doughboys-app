@@ -63,6 +63,17 @@ describe('DynamoEpisodeStore', () => {
     expect(list[0]).not.toHaveProperty('ratings');
   });
 
+  it('lists just the rating rows by slug', async () => {
+    ddb.on(ScanCommand).resolves({ Items: [episode('a', '2020-01-01')] });
+
+    const ratings = await store.listRatings();
+
+    expect(ddb.commandCalls(ScanCommand)[0]!.args[0].input.ProjectionExpression).toBe(
+      'slug, ratings',
+    );
+    expect(ratings.get('a')).toEqual([expect.objectContaining({ person: 'Nick Wiger', forks: 4 })]);
+  });
+
   it('gets one episode by slug', async () => {
     ddb
       .on(GetCommand, { TableName: 'Episodes', Key: { slug: 'a' } })

@@ -435,3 +435,53 @@ describe('guests (ADR 0022)', () => {
     await request(guestApp).get('/api/guests/nobody').expect(404);
   });
 });
+
+describe('theme months (ADR 0024) and Nick vs. Mitch (ADR 0025)', () => {
+  const r = (person: string, forks: number, unit = 'forks') => ({
+    person,
+    forks,
+    unit,
+    raw: `${forks} ${unit}`,
+    ordered: [] as string[],
+  });
+  const themeApp = createApp({
+    store: new InMemoryEpisodeStore([
+      episode({
+        slug: 'Jockdoughberfest 🏈: Hooters with Jon Gabrus',
+        releaseDate: '2017-10-05',
+        ratings: [r('Nick Wiger', 3, 'jugs'), r('Mike Mitchell', 4, 'jugs')],
+      }),
+      episode({
+        slug: 'Taco Bell with Jack Allison',
+        releaseDate: '2015-05-14',
+        ratings: [r('Nick Wiger', 5), r('Mike Mitchell', 2)],
+      }),
+    ]),
+    chainStore: new InMemoryChainStore(),
+    cacheMs: 0,
+  });
+
+  it('lists themes with their joke units', async () => {
+    const res = await request(themeApp).get('/api/themes').expect(200);
+    expect(res.body).toEqual([
+      expect.objectContaining({
+        slug: 'jockdoughberfest-2017',
+        episodeCount: 1,
+        averageScore: 3.5,
+        units: [{ unit: 'jugs', scores: 2, example: '3 jugs' }],
+      }),
+    ]);
+  });
+
+  it('returns one theme with its episodes, or 404', async () => {
+    const res = await request(themeApp).get('/api/themes/jockdoughberfest-2017').expect(200);
+    expect(res.body.episodes[0].shortTitle).toBe('Hooters with Jon Gabrus');
+    await request(themeApp).get('/api/themes/nope').expect(404);
+  });
+
+  it('compares the hosts', async () => {
+    const res = await request(themeApp).get('/api/hosts').expect(200);
+    expect(res.body).toMatchObject({ together: 2, nickHigher: 1, mitchHigher: 1, same: 0 });
+    expect(res.body.nickLikedMore[0].episode.slug).toBe('Taco Bell with Jack Allison');
+  });
+});

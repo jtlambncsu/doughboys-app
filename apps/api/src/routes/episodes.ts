@@ -14,6 +14,7 @@ import {
   episodesByChain,
   guestDetail,
   guestSummary,
+  themeSummary,
   type ChainDetail,
 } from '@doughboys-app/shared';
 import type { Catalog } from '../catalog.js';
@@ -135,6 +136,25 @@ export function episodesRouter(
     }
     const full = await store.getEpisodes(guest.episodes.map((e) => e.slug));
     res.json(guestDetail(guest, full));
+  });
+
+  // Theme months and weeks (ADR 0024): the list, then one with its episodes.
+  router.get('/themes', async (_req, res) => {
+    res.json((await catalog.themes()).map(themeSummary));
+  });
+
+  router.get('/themes/:slug', async (req, res) => {
+    const theme = (await catalog.themes()).find((t) => t.slug === req.params.slug);
+    if (!theme) {
+      res.status(404).json({ error: 'Theme not found' });
+      return;
+    }
+    res.json(theme);
+  });
+
+  // Nick vs. Mitch (ADR 0025): how the hosts' scores compare.
+  router.get('/hosts', async (_req, res) => {
+    res.json(await catalog.hosts());
   });
 
   // Tournaments (ADR 0017): the list without rounds, then one with everything.
