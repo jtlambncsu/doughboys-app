@@ -59,8 +59,8 @@ describe('Nick vs. Mitch', () => {
     const nickMore = screen.getByRole('list', { name: 'Nick liked it more' });
     expect(nickMore).toHaveTextContent('Taco Bell');
     expect(nickMore).toHaveTextContent('Nick 5');
-    expect(screen.getByRole('list', { name: 'Mitch liked it more' })).toHaveTextContent(
-      'Mitch 4 jugs',
-    );
+    const mitchMore = screen.getByRole('list', { name: 'Mitch liked it more' });
+    expect(mitchMore).toHaveTextContent('Mitch 4');
+    expect(mitchMore).toHaveTextContent('in jugs');
   });
 });

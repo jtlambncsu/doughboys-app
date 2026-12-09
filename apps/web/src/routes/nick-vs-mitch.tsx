@@ -5,7 +5,7 @@ import { hostsQueryOptions } from '@/api/queries';
 import { ForkScore } from '@/components/ForkScore';
 import { ListSkeleton } from '@/components/ListSkeleton';
 import { splitTitle } from '@/lib/episodes';
-import { formatDay } from '@/lib/format';
+import { formatDate } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 export const Route = createFileRoute('/nick-vs-mitch')({
@@ -136,18 +136,19 @@ function Disagreements({ title, list }: { title: string; list: HostMatchup[] }) 
               >
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{name}</span>
-                  <span className="text-muted-foreground block text-xs">
-                    {formatDay(m.episode.releaseDate)}
+                  <span className="text-muted-foreground block truncate text-xs">
+                    {[formatDate(m.episode.releaseDate), unit && `in ${unit.trim()}`]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </span>
                 </span>
-                <span className="flex shrink-0 gap-3 text-sm tabular-nums">
+                <span className="flex shrink-0 flex-col items-end text-sm leading-snug tabular-nums">
                   <span>
                     <span
                       aria-hidden
                       className={cn('mr-1 inline-block size-2 rounded-full', NICK)}
                     />
                     Nick {m.nick}
-                    {unit}
                   </span>
                   <span>
                     <span
@@ -155,7 +156,6 @@ function Disagreements({ title, list }: { title: string; list: HostMatchup[] }) 
                       className={cn('mr-1 inline-block size-2 rounded-full', MITCH)}
                     />
                     Mitch {m.mitch}
-                    {unit}
                   </span>
                 </span>
               </Link>
