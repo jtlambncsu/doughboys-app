@@ -40,3 +40,18 @@ export function themeYears(theme: { first?: string; latest?: string }) {
   const latest = theme.latest?.slice(0, 4);
   return first && latest && first !== latest ? `${first}–${latest}` : first;
 }
+
+/** A score difference with its sign, e.g. "+0.5" or "−1.33". */
+export function signed(n: number) {
+  const text = Math.abs(n)
+    .toFixed(2)
+    .replace(/\.?0+$/, '');
+  return n > 0 ? `+${text}` : n < 0 ? `−${text}` : '0';
+}
+
+/** How a guest grades compared with the rest of the table (ADR 0022). */
+export function graderLabel(gap: number) {
+  if (gap <= -0.25) return 'Tough grader';
+  if (gap >= 0.25) return 'Easy grader';
+  return 'Grades like the table';
+}

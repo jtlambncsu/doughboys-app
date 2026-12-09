@@ -141,6 +141,7 @@ export function createCatalog(
   return {
     episodes,
     guests,
+    ratings,
     themes,
     hosts,
     drafts,

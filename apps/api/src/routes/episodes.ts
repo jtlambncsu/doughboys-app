@@ -124,7 +124,9 @@ export function episodesRouter(
 
   // Guests (ADR 0022): everyone, most episodes first; then one with their episodes and scores.
   router.get('/guests', async (_req, res) => {
-    const guests = [...(await catalog.guests()).values()].map(guestSummary);
+    // With every episode's ratings, so each guest says how they grade compared with the table.
+    const [all, ratings] = await Promise.all([catalog.guests(), catalog.ratings()]);
+    const guests = [...all.values()].map((guest) => guestSummary(guest, ratings));
     res.json(guests.sort((a, b) => b.appearances - a.appearances || a.name.localeCompare(b.name)));
   });
 

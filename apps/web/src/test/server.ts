@@ -124,7 +124,7 @@ export const handlers = [
   http.get('/api/guests', () =>
     HttpResponse.json(
       [...indexGuests(db.summaries()).values()]
-        .map(guestSummary)
+        .map((guest) => guestSummary(guest, db.ratings()))
         .sort((a, b) => b.appearances - a.appearances || a.name.localeCompare(b.name)),
     ),
   ),

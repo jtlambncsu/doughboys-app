@@ -82,6 +82,37 @@ describe('guests', () => {
     ).toHaveLength(2);
   });
 
+  it('ranks tough and easy graders, and shows hot takes', async () => {
+    for (let i = 1; i <= 5; i++) {
+      db.add({
+        slug: `Chain ${i} with Jon Gabrus`,
+        restaurant: `Chain ${i}`,
+        releaseDate: `2020-0${i}-01`,
+        guests: ['Jon Gabrus'],
+        ratings: [r('Jon Gabrus', 2), r('Nick Wiger', 4), r('Mike Mitchell', 4)],
+      });
+      db.add({
+        slug: `Place ${i} with Carl Tart`,
+        restaurant: `Place ${i}`,
+        releaseDate: `2021-0${i}-01`,
+        guests: ['Carl Tart'],
+        ratings: [r('Carl Tart', 5), r('Nick Wiger', 4)],
+      });
+    }
+    renderApp('/guests');
+
+    expect(await screen.findByRole('list', { name: 'Toughest graders' })).toHaveTextContent(
+      'Jon Gabrus−2',
+    );
+    expect(screen.getByRole('list', { name: 'Easiest graders' })).toHaveTextContent('Carl Tart+1');
+
+    await userEvent.click(screen.getAllByRole('link', { name: /Jon Gabrus/ })[0]!);
+    expect(await screen.findByText('Tough grader')).toBeInTheDocument();
+    const takes = screen.getByRole('list', { name: 'Hot takes' });
+    expect(within(takes).getAllByRole('link')).toHaveLength(5);
+    expect(takes).toHaveTextContent('Gave 2 · the table averaged 4');
+  });
+
   it('links guests from an episode page', async () => {
     seed();
     renderApp(`/episodes/${encodeURIComponent('Wawa with Carl Tart')}`);

@@ -50,7 +50,8 @@ conventions; when in doubt, do what Puzzle Log does.
 - Drafts (ADR 0021): pages tagged `[[Category:Draft]]`; Claude reads each board during the
   import (`apps/api/src/drafts`), cached by page hash in the Drafts table.
 - Guests (ADR 0022): derived from `Episode.guests` on read (`cleanGuest`, `indexGuests` in
-  `packages/shared/src/guests.ts`); duplicate spellings go in `GUEST_ALIASES`, crew (hosts, producers) in `NOT_GUESTS`. No profiles:
+  `packages/shared/src/guests.ts`); duplicate spellings go in `GUEST_ALIASES`, crew (hosts, producers) in `NOT_GUESTS`. Graders and hot takes compare each score with the
+  rest of the table (`scoreVsTable`). No profiles:
   the wiki has no guest pages.
 - Theme months (ADR 0024): the list is in `packages/shared/src/themes.ts` (add each new one);
   grouped by title prefix on read, with their joke units.

@@ -7,6 +7,7 @@ import { guestsQueryOptions } from '@/api/queries';
 import { ChainLogo } from '@/components/ChainLogo';
 import { ListSkeleton } from '@/components/ListSkeleton';
 import { Input } from '@/components/ui/input';
+import { signed } from '@/lib/format';
 
 const searchSchema = z.object({ q: z.string().optional().catch(undefined) });
 
@@ -61,6 +62,56 @@ function GuestRow({ guest }: { guest: GuestSummary }) {
   );
 }
 
+/** Guests need this many scored episodes next to the table's to be ranked as critics. */
+const MIN_COMPARED = 5;
+
+function CriticList({ title, guests }: { title: string; guests: GuestSummary[] }) {
+  return (
+    <div className="bg-card rounded-xl border p-3">
+      <h3 className="mb-1 text-sm font-semibold">{title}</h3>
+      <ol aria-label={title} className="divide-y">
+        {guests.map((guest, i) => (
+          <li key={guest.id}>
+            <Link
+              to="/guests/$id"
+              params={{ id: guest.id }}
+              className="hover:bg-accent -mx-1 flex items-center gap-2 rounded-md px-1 py-1.5 text-sm"
+            >
+              <span className="text-muted-foreground w-4 text-right tabular-nums">{i + 1}</span>
+              <span className="min-w-0 flex-1 truncate">{guest.name}</span>
+              <span className="font-semibold tabular-nums">{signed(guest.vsTable!.gap)}</span>
+            </Link>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+/** The guests who score furthest below and above everyone else at the table. */
+function Critics({ guests }: { guests: GuestSummary[] }) {
+  const ranked = guests
+    .filter((g) => (g.vsTable?.episodes ?? 0) >= MIN_COMPARED)
+    .sort((a, b) => a.vsTable!.gap - b.vsTable!.gap);
+  if (ranked.length < 2) return null;
+  const size = Math.min(5, Math.floor(ranked.length / 2));
+  return (
+    <section aria-labelledby="critics" className="space-y-2">
+      <h2 id="critics" className="font-heading text-lg font-semibold">
+        Toughest and easiest graders
+      </h2>
+      <p className="text-muted-foreground text-sm">
+        How far each guest&rsquo;s scores land from everyone else&rsquo;s on the same episodes, on
+        average. Guests with {MIN_COMPARED}+ scored episodes.
+      </p>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <CriticList title="Toughest graders" guests={ranked.slice(0, size)} />
+        <CriticList title="Easiest graders" guests={ranked.slice(-size).reverse()} />
+      </div>
+    </section>
+  );
+}
+
 function Guests() {
   const { api } = Route.useRouteContext();
   const { data: guests } = useSuspenseQuery(guestsQueryOptions(api));
@@ -100,6 +151,8 @@ function Guests() {
           }
         />
       </div>
+
+      {!words.length && <Critics guests={guests} />}
 
       {matches.length === 0 && (
         <p className="text-muted-foreground py-8 text-center">No guest matches “{q}”.</p>

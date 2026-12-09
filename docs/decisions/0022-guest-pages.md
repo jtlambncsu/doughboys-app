@@ -46,6 +46,17 @@ Episodes name guests as fans write them on the wiki: "Alana Johnston 🔪", "Chr
   - Guest names on an episode page link to their pages.
   - Guests get initials tiles, since there are no photos.
 
+### Update: graders and hot takes (2026-12-09)
+
+Each guest's score on an episode is compared with the average of everyone else's scores there
+(hosts and other guests; shared rows and scores off the 0–5 scale left out, `scoreVsTable`).
+The mean of those gaps is `vsTable` on every guest summary ("Tough grader −0.34"), and a
+guest's page lists their **hot takes**: the five biggest disagreements of a point or more.
+The Guests page ranks the toughest and easiest graders among guests with 5+ compared
+episodes. The list route reads every episode's ratings through the cached `listRatings()`
+scan (ADR 0024). Comparing against the same table, not the show's overall average, keeps a
+guest who only came on for great (or awful) food from looking tough or easy.
+
 ## Alternatives considered
 
 - **Merge spellings automatically from the wiki's Guest List.** I tried it: matching each

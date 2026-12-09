@@ -11,7 +11,8 @@ import { PlateTally } from '@/components/PlateBadge';
 import { Card, CardContent } from '@/components/ui/card';
 import { EpisodeRow } from '@/features/episodes/EpisodeRow';
 import { splitTitle } from '@/lib/episodes';
-import { formatDate } from '@/lib/format';
+import { formatDate, graderLabel, signed } from '@/lib/format';
+import { cn } from '@/lib/utils';
 
 export const Route = createFileRoute('/guests/$id')({
   loader: ({ context, params }) =>
@@ -68,7 +69,7 @@ function GuestPage() {
         </div>
       </header>
 
-      {(guest.averageGiven !== undefined || plated) && (
+      {(guest.averageGiven !== undefined || guest.vsTable || plated) && (
         <div className="grid grid-cols-2 gap-3">
           {guest.averageGiven !== undefined && (
             <Card className="py-4">
@@ -78,6 +79,22 @@ function GuestPage() {
                 </p>
                 <ForkScore value={guest.averageGiven} />
                 <ForkTines value={guest.averageGiven} size={14} decorative />
+              </CardContent>
+            </Card>
+          )}
+          {guest.vsTable && (
+            <Card className="py-4">
+              <CardContent className="flex flex-col items-start gap-1 px-4">
+                <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+                  {graderLabel(guest.vsTable.gap)}
+                </p>
+                <p className="font-heading text-2xl font-semibold tabular-nums">
+                  {signed(guest.vsTable.gap)}
+                </p>
+                <p className="text-muted-foreground text-xs">
+                  vs. the rest of the table, over {guest.vsTable.episodes}{' '}
+                  {guest.vsTable.episodes === 1 ? 'episode' : 'episodes'}
+                </p>
               </CardContent>
             </Card>
           )}
@@ -92,6 +109,47 @@ function GuestPage() {
             </Card>
           )}
         </div>
+      )}
+
+      {guest.hotTakes.length > 0 && (
+        <section aria-labelledby="hot-takes" className="space-y-2">
+          <h2 id="hot-takes" className="font-heading text-lg font-semibold">
+            Hot takes
+          </h2>
+          <p className="text-muted-foreground text-sm">
+            Where they disagreed most with everyone else at the table.
+          </p>
+          <ul aria-label="Hot takes" className="bg-card divide-y rounded-xl border">
+            {guest.hotTakes.map((take) => (
+              <li key={take.slug}>
+                <Link
+                  to="/episodes/$slug"
+                  params={{ slug: take.slug }}
+                  className="hover:bg-accent flex items-center gap-3 px-3 py-2.5"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">
+                      {take.restaurant ?? splitTitle(take.title).name}
+                    </span>
+                    <span className="text-muted-foreground block text-xs">
+                      Gave {take.forks} · the table averaged {take.table}
+                    </span>
+                  </span>
+                  <span
+                    className={cn(
+                      'shrink-0 rounded-full px-2.5 py-0.5 text-sm font-semibold tabular-nums',
+                      take.diff < 0
+                        ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
+                        : 'bg-orange-500/15 text-orange-700 dark:text-orange-300',
+                    )}
+                  >
+                    {signed(take.diff)}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {guest.scores.length > 0 && (

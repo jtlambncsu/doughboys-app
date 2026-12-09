@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { episodeSummarySchema, type Episode, type EpisodeSummary, type Series } from './episode.js';
+import {
+  episodeSummarySchema,
+  type Episode,
+  type EpisodeSummary,
+  type Rating,
+  type Series,
+} from './episode.js';
 import { averageForks } from './forks.js';
 import { countPlates, plateCountsSchema, plateFor } from './plates.js';
 
@@ -131,6 +137,11 @@ export const guestSummarySchema = z.object({
   /** Their first and latest episode's release dates (ISO), when known. */
   first: z.string().optional(),
   latest: z.string().optional(),
+  /**
+   * How their scores compare with everyone else's on the same episodes: the mean of (their
+   * score − the rest of the table's average), and over how many episodes.
+   */
+  vsTable: z.object({ gap: z.number(), episodes: z.number() }).optional(),
 });
 export type GuestSummary = z.infer<typeof guestSummarySchema>;
 
@@ -146,6 +157,14 @@ export const guestScoreSchema = z.object({
 });
 export type GuestScore = z.infer<typeof guestScoreSchema>;
 
+/** A score a guest gave next to the rest of the table's average for that episode. */
+export const hotTakeSchema = guestScoreSchema.extend({
+  forks: z.number(),
+  table: z.number(),
+  diff: z.number(),
+});
+export type HotTake = z.infer<typeof hotTakeSchema>;
+
 export const guestDetailSchema = guestSummarySchema.extend({
   episodes: z.array(episodeSummarySchema),
   /** Their own scores, newest first. */
@@ -156,10 +175,48 @@ export const guestDetailSchema = guestSummarySchema.extend({
   plates: plateCountsSchema,
   /** The guests they've shared the most episodes with (two or more). */
   oftenWith: z.array(z.object({ id: z.string(), name: z.string(), count: z.number() })),
+  /** Where they disagreed most with the rest of the table (a point or more), biggest first. */
+  hotTakes: z.array(hotTakeSchema),
 });
 export type GuestDetail = z.infer<typeof guestDetailSchema>;
 
-export function guestSummary(guest: Guest): GuestSummary {
+/** Scores to compare: on the 0-5 scale, and not shared ("Nick & Mitch shared"). */
+const comparable = (r: Rating): r is Rating & { forks: number } =>
+  r.forks !== null && r.forks >= 0 && r.forks <= 5 && !/shared/i.test(r.person);
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * A guest's score on one episode next to the average of everyone else's scores there (hosts
+ * and other guests), or undefined if either is missing.
+ */
+export function scoreVsTable(guestId: string, ratings: Rating[]) {
+  const own = ratings.find((r) => cleanGuest(r.person)?.id === guestId);
+  if (!own || !comparable(own)) return undefined;
+  const others = ratings
+    .filter((r) => r !== own && cleanGuest(r.person)?.id !== guestId)
+    .filter(comparable)
+    .map((r) => r.forks);
+  if (!others.length) return undefined;
+  const table = round2(others.reduce((sum, f) => sum + f, 0) / others.length);
+  return { rating: own, forks: own.forks, table, diff: round2(own.forks - table) };
+}
+
+/** The mean gap between a guest's scores and the table's, across their episodes. */
+function vsTable(guest: Guest, ratings: Map<string, Rating[]>) {
+  const diffs = guest.episodes.flatMap((e) => {
+    const vs = scoreVsTable(guest.id, ratings.get(e.slug) ?? []);
+    return vs ? [vs.diff] : [];
+  });
+  if (!diffs.length) return undefined;
+  return {
+    gap: round2(diffs.reduce((sum, d) => sum + d, 0) / diffs.length),
+    episodes: diffs.length,
+  };
+}
+
+/** A guest for the list. With every episode's ratings, it also says how they grade. */
+export function guestSummary(guest: Guest, ratings?: Map<string, Rating[]>): GuestSummary {
   const series: Record<Series, number> = { main: 0, double: 0, other: 0 };
   for (const episode of guest.episodes) series[episode.series]++;
   const dates = guest.episodes.flatMap((e) => (e.releaseDate ? [e.releaseDate] : [])).sort();
@@ -171,7 +228,13 @@ export function guestSummary(guest: Guest): GuestSummary {
     series,
     ...(dates[0] && { first: dates[0] }),
     ...(dates.at(-1) && { latest: dates.at(-1) }),
+    ...(ratings && withVsTable(guest, ratings)),
   };
+}
+
+function withVsTable(guest: Guest, ratings: Map<string, Rating[]>) {
+  const result = vsTable(guest, ratings);
+  return result && { vsTable: result };
 }
 
 /**
@@ -209,8 +272,15 @@ export function guestDetail(guest: Guest, full: Episode[]): GuestDetail {
     }
   }
   const average = averageForks(scores.filter((s) => s.unit !== 'spoons'));
+  const ratings = new Map(full.map((e) => [e.slug, e.ratings]));
+  const hotTakes: HotTake[] = scores.flatMap((score) => {
+    const vs = scoreVsTable(guest.id, ratings.get(score.slug) ?? []);
+    return vs && Math.abs(vs.diff) >= 1
+      ? [{ ...score, forks: vs.forks, table: vs.table, diff: vs.diff }]
+      : [];
+  });
   return {
-    ...guestSummary(guest),
+    ...guestSummary(guest, ratings),
     episodes: guest.episodes,
     scores,
     ...(average !== undefined && { averageGiven: average }),
@@ -224,5 +294,12 @@ export function guestDetail(guest: Guest, full: Episode[]): GuestDetail {
       .sort((a, b) => b[1].count - a[1].count || a[1].name.localeCompare(b[1].name))
       .slice(0, 8)
       .map(([id, o]) => ({ id, ...o })),
+    hotTakes: hotTakes
+      .sort(
+        (a, b) =>
+          Math.abs(b.diff) - Math.abs(a.diff) ||
+          (b.releaseDate ?? '').localeCompare(a.releaseDate ?? ''),
+      )
+      .slice(0, 5),
   };
 }
