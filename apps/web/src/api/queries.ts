@@ -64,6 +64,10 @@ export const meQueryOptions = (api: DoughboysApi) =>
 export const myRatingsQueryOptions = (api: DoughboysApi) =>
   queryOptions({ queryKey: ['me', 'ratings'], queryFn: api.myRatings, staleTime: 0 });
 
+/** The admin page (ADR 0027); under 'me' so signing out clears it. Always fresh. */
+export const adminEarlyQueryOptions = (api: DoughboysApi) =>
+  queryOptions({ queryKey: ['me', 'admin', 'early'], queryFn: api.adminEarly, staleTime: 0 });
+
 function useApi() {
   return useRouteContext({ from: '__root__' }).api;
 }
@@ -124,6 +128,20 @@ export function useReport(slug: string) {
 export function useDeleteAccount() {
   const api = useApi();
   return useMutation({ mutationFn: () => api.deleteAccount() });
+}
+
+export function useQueueEarly() {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (numbers: string[]) => api.queueEarly(numbers),
+    // The starter records them a moment later; refresh then.
+    onSuccess: () =>
+      void setTimeout(
+        () => void queryClient.invalidateQueries({ queryKey: ['me', 'admin', 'early'] }),
+        3000,
+      ),
+  });
 }
 
 export function createQueryClient() {

@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { Episode } from '@doughboys-app/shared';
 import { InMemoryEpisodeStore } from '../stores/memory.js';
 import { FakeTranscripts, MemoryEarlyStore } from './memory.js';
-import { exportTranscripts, importReads, type ExportedTranscript } from './transfer.js';
+import {
+  exportTranscripts,
+  importReads,
+  markExported,
+  type ExportedTranscript,
+} from './transfer.js';
 import type { EarlyRecord, Transcript } from './types.js';
 
 const NOW = new Date('2026-12-11T20:00:00Z');
@@ -110,6 +115,7 @@ describe('importReads', () => {
       ratings: [{ person: 'Mike Mitchell', forks: 4 }],
       insights: { items: [{ item: 'Fries', verdict: 'loved' }] },
       readAt: NOW.toISOString(),
+      readVia: 'import',
       check: '1/1 found, 1 exact',
     });
     expect(stored?.taskArn).toBeUndefined();
@@ -135,5 +141,19 @@ describe('importReads', () => {
       { force: true },
     );
     expect(forced.imported).toEqual(['Episode 302 with Andrea Jin']);
+  });
+});
+
+describe('markExported', () => {
+  it('marks kept transcripts once, and nothing else', async () => {
+    const early = new MemoryEarlyStore();
+    await early.put(record('a', 'transcribed'));
+    await early.put({ ...record('b', 'transcribed'), exportedAt: '2026-12-10T00:00:00Z' });
+    await early.put(record('c', 'done'));
+
+    expect(await markExported(early, ['a', 'b', 'c', 'missing'], NOW)).toEqual(['a']);
+    expect((await early.get('a'))?.exportedAt).toBe(NOW.toISOString());
+    expect((await early.get('b'))?.exportedAt).toBe('2026-12-10T00:00:00Z');
+    expect((await early.get('c'))?.exportedAt).toBeUndefined();
   });
 });

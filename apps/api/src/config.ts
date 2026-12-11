@@ -7,6 +7,7 @@ import { DynamoChainStore } from './chains/dynamo.js';
 import { InMemoryChainStore } from './chains/memory.js';
 import type { ChainClassifier, ChainStore } from './chains/types.js';
 import { DynamoEarlyStore } from './early/dynamo.js';
+import { earlySettingsFromEnv, lambdaQueue } from './early/queue.js';
 import { ClaudeDraftReader } from './drafts/claude.js';
 import { DynamoDraftStore } from './drafts/dynamo.js';
 import { InMemoryDraftStore } from './drafts/memory.js';
@@ -120,6 +121,15 @@ export function depsFromEnv(env: NodeJS.ProcessEnv = process.env): AppDeps {
         earlyScores: new DynamoEarlyStore(env.EARLY_TABLE),
         showEarlyScores: env.EARLY_SCORES_PUBLIC === 'true',
         showAudioInsights: env.AUDIO_INSIGHTS_PUBLIC === 'true',
+      }),
+    // The admin page (ADR 0027) sees every record, whether or not early scores are public.
+    ...(env.EARLY_TABLE &&
+      env.EARLY_START_FUNCTION && {
+        admin: {
+          early: new DynamoEarlyStore(env.EARLY_TABLE),
+          queue: lambdaQueue(env.EARLY_START_FUNCTION),
+          ...earlySettingsFromEnv(env),
+        },
       }),
     tournamentStore: tournamentStoreFromEnv(env),
     draftStore: draftStoreFromEnv(env),

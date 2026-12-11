@@ -107,6 +107,15 @@ function Account() {
         )}
       </div>
 
+      {fan.isAdmin && (
+        <p className="text-sm">
+          <Link to="/admin" className="underline">
+            Admin
+          </Link>
+          <span className="text-muted-foreground">: early scores and the back catalogue</span>
+        </p>
+      )}
+
       <div className="flex flex-wrap gap-2 border-t pt-4">
         <Button variant="outline" onClick={fan.signOut}>
           Sign out

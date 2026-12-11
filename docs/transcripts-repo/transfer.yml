@@ -84,6 +84,14 @@ jobs:
             -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
             commit -q -m "Transcripts to read ($(git diff --cached --name-only | wc -l) new)"
           git push origin HEAD:main
+      # After the push, so a failed push marks nothing. The admin page (ADR 0027) shows them
+      # as "in the transcripts repo, waiting to be read". Skipped until the app has the script.
+      - name: Mark them as in the repo
+        if: env.ACTION == 'export'
+        working-directory: app/apps/api
+        run: |
+          if [ ! -f scripts/markExported.ts ]; then echo "The app can't mark them yet."; exit 0; fi
+          npx tsx scripts/markExported.ts "$GITHUB_WORKSPACE/store/transcripts"
       - name: Import the reads
         if: env.ACTION == 'import'
         working-directory: app/apps/api

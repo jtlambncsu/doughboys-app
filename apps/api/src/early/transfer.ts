@@ -124,6 +124,7 @@ export async function importReads(
       ratings,
       insights: { items, snackOrWack, scoreChanges },
       readAt: now.toISOString(),
+      readVia: 'import',
       ...(comparison && {
         check: `${comparison.found}/${comparison.total} found, ${comparison.exact} exact`,
       }),
@@ -131,4 +132,23 @@ export async function importReads(
     result.imported.push(slug);
   }
   return result;
+}
+
+/**
+ * Notes, for the admin page, which kept transcripts have reached the transcripts repo: after
+ * the export's push, so a failed push marks nothing. Returns the slugs it marked.
+ */
+export async function markExported(
+  early: Pick<EarlyStore, 'get' | 'put'>,
+  slugs: string[],
+  now = new Date(),
+) {
+  const marked: string[] = [];
+  for (const slug of slugs) {
+    const record = await early.get(slug);
+    if (record?.status !== 'transcribed' || record.exportedAt) continue;
+    await early.put({ ...record, exportedAt: now.toISOString() });
+    marked.push(slug);
+  }
+  return marked;
 }

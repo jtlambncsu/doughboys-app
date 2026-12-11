@@ -53,6 +53,10 @@ export interface EarlyRecord {
   readAt?: string;
   /** For test runs on episodes the wiki already covers: how the scores compared. */
   check?: string;
+  /** Back catalogue (ADR 0026): when its transcript reached the private transcripts repo. */
+  exportedAt?: string;
+  /** Read outside Claude's API and imported (ADR 0026); absent: read through the API. */
+  readVia?: 'import';
 }
 
 export interface EarlyStore {
@@ -67,6 +71,8 @@ export interface EarlyStore {
   claimMinutes(month: string, minutes: number, cap: number): Promise<boolean>;
   /** Gives minutes back, when a claimed transcription couldn't start. */
   releaseMinutes(month: string, minutes: number): Promise<void>;
+  /** The month's audio total so far, in minutes (for the admin page). */
+  minutesUsed(month: string): Promise<number>;
 }
 
 /** Starts transcribing an episode (an ECS task in AWS). */

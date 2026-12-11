@@ -13,16 +13,18 @@ export const TEST_TOKEN = 'test-token';
 export interface RenderOptions {
   /** Signed in as the test fan (default), or signed out. */
   signedIn?: boolean;
+  /** In the admins group (ADR 0027). */
+  isAdmin?: boolean;
 }
 
 /** Renders the whole app at `path`, with a fresh cache and the MSW-backed API. */
-export function renderApp(path = '/', { signedIn = true }: RenderOptions = {}) {
+export function renderApp(path = '/', { signedIn = true, isAdmin = false }: RenderOptions = {}) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   const fan: FanAuth = {
     status: signedIn ? 'signedIn' : 'signedOut',
-    ...(signedIn && { email: 'fan@example.com' }),
+    ...(signedIn && { email: 'fan@example.com', isAdmin }),
     signIn: vi.fn(),
     signOut: vi.fn(),
     forget: vi.fn(async () => {}),

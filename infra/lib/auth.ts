@@ -1,6 +1,7 @@
 import { CfnOutput, Duration, Fn, RemovalPolicy, SecretValue, Stack } from 'aws-cdk-lib';
 import {
   AccountRecovery,
+  CfnUserPoolGroup,
   CfnManagedLoginBranding,
   FeaturePlan,
   ManagedLoginVersion,
@@ -129,6 +130,14 @@ export class Auth extends Construct {
       idTokenValidity: Duration.hours(1),
       refreshTokenValidity: Duration.days(30),
       enableTokenRevocation: true,
+    });
+
+    // Members see the admin page (ADR 0027). Their tokens carry `cognito:groups`; add someone
+    // with `aws cognito-idp admin-add-user-to-group` (docs/DEPLOYMENT.md).
+    new CfnUserPoolGroup(this, 'AdminsGroup', {
+      userPoolId: this.userPool.userPoolId,
+      groupName: 'admins',
+      description: 'Can see the admin page and queue episodes for early scores',
     });
 
     // The client can only name providers that exist.

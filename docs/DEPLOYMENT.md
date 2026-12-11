@@ -95,6 +95,22 @@ variables, then redeploy the web app:
 
 Sign-in only redirects back to the `ALLOWED_ORIGINS` URLs and `http://localhost:5173`.
 
+### The admin page (ADR 0027)
+
+`/admin` shows where early scores and the back catalogue stand, and queues episodes. It's only
+for members of the Cognito group `admins`, which the stack creates. Sign in to the app once,
+then add yourself in CloudShell (the pool ID is the end of the `CognitoAuthority` output):
+
+```bash
+POOL=$(aws cloudformation describe-stacks --stack-name DoughboysApi --query "Stacks[0].Outputs[?OutputKey=='CognitoAuthority'].OutputValue" --output text | sed 's#.*/##')
+aws cognito-idp list-users --user-pool-id "$POOL" --filter 'email = "you@example.com"' --query 'Users[].Username' --output text
+aws cognito-idp admin-add-user-to-group --user-pool-id "$POOL" --group-name admins --username USERNAME
+```
+
+Then sign out and in again, so your token carries the group. **Admin** appears on your account
+page. If you signed up with both email and Google or Apple, `list-users` shows each sign-in;
+add the one you use (or all of them).
+
 ### Google and Apple sign-in (ADR 0023)
 
 Each is optional and turns on when its GitHub variables are set. **Save the secret in
@@ -267,7 +283,8 @@ a private transcripts repo (this repo is public, so transcripts never come here)
 
 Every two hours the private repo's workflow copies new transcripts into its `transcripts/`;
 reads merged into its `reads/` are stored as finished episodes (a read through the API is
-never replaced unless you run the workflow by hand with `force`).
+never replaced unless you run the workflow by hand with `force`). The admin page shows how far
+it has got.
 
 | Variable                | Value                                                                                       |
 | ----------------------- | ------------------------------------------------------------------------------------------- |
