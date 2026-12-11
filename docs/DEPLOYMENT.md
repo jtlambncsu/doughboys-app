@@ -212,7 +212,7 @@ For repeat offenders, also disable the account in Cognito → Users (it can be r
 
 ### Early scores from audio (ADR 0016)
 
-New episodes are transcribed automatically (one at a time, hourly checks), and Claude reads
+New episodes are transcribed automatically (one at a time by default, checked every 20 minutes), and Claude reads
 the scores from the transcript. Each result is emailed to `ALERT_EMAIL`. Nothing shows on the
 site until you switch it on.
 
@@ -250,6 +250,36 @@ command above (no new transcription, about $0.20 each).
 
 **Costs:** a few cents of Fargate Spot per episode, plus about $0.20 of Claude. The monthly
 cap stops new transcriptions (and emails you) once it's reached.
+
+**The back catalogue (ADR 0026)** is transcribed on AWS and read outside Claude's API, through
+a private transcripts repo (this repo is public, so transcripts never come here):
+
+1. Create a private repo (e.g. `doughboys-transcripts`) and add
+   `docs/transcripts-repo/transfer.yml` to it as `.github/workflows/transfer.yml`. Its numeric
+   ID: `gh api repos/OWNER/doughboys-transcripts --jq .id`.
+2. Here, add the GitHub variables below, then merge or re-run the deploy.
+3. In the private repo, add the variable `AWS_ROLE_ARN` with the stack output
+   `EarlyScoresTransferRoleArn…`:
+
+   ```bash
+   aws cloudformation describe-stacks --stack-name DoughboysApi --query "Stacks[0].Outputs[?starts_with(OutputKey,'EarlyScoresTransferRoleArn')].OutputValue" --output text
+   ```
+
+Every two hours the private repo's workflow copies new transcripts into its `transcripts/`;
+reads merged into its `reads/` are stored as finished episodes (a read through the API is
+never replaced unless you run the workflow by hand with `force`).
+
+| Variable                | Value                                                                                       |
+| ----------------------- | ------------------------------------------------------------------------------------------- |
+| `EARLY_BACKLOG`         | `true` to transcribe the back catalogue, newest first, after new episodes.                  |
+| `EARLY_READ_BACKLOG`    | Leave unset (or `false`) to keep them for reading outside the API; `true` reads them there. |
+| `EARLY_MAX_RUNNING`     | Transcriptions at once, default 1. Each takes 4 vCPUs of the account's Fargate Spot quota.  |
+| `EARLY_AUDIO_CAP_HOURS` | Raise it for the back catalogue (about 500 hours in all), e.g. `600`.                       |
+| `TRANSCRIPTS_REPO`      | The private repo, e.g. `jtlambncsu/doughboys-transcripts`.                                  |
+| `TRANSCRIPTS_REPO_ID`   | Its numeric ID (step 1).                                                                    |
+
+To pause it, set `EARLY_BACKLOG` to `false` and re-run the deploy: queued back-catalogue
+episodes finish what's running and then wait.
 
 **Stop it entirely** (e.g. while away):
 

@@ -1,0 +1,139 @@
+import { describe, expect, it } from 'vitest';
+import type { Episode } from '@doughboys-app/shared';
+import { InMemoryEpisodeStore } from '../stores/memory.js';
+import { FakeTranscripts, MemoryEarlyStore } from './memory.js';
+import { exportTranscripts, importReads, type ExportedTranscript } from './transfer.js';
+import type { EarlyRecord, Transcript } from './types.js';
+
+const NOW = new Date('2026-12-11T20:00:00Z');
+
+const episode = (number: string, releaseDate: string, extra: Partial<Episode> = {}): Episode => ({
+  slug: `Episode ${number} with Andrea Jin`,
+  title: `Episode ${number} with Andrea Jin`,
+  number,
+  series: 'main',
+  releaseDate,
+  guests: [],
+  ratings: [],
+  ...extra,
+});
+
+const record = (slug: string, status: EarlyRecord['status']): EarlyRecord => ({
+  slug,
+  status,
+  kind: 'backlog',
+  attempts: 1,
+  startedAt: NOW.toISOString(),
+  audioMinutes: 100,
+  taskArn: 'task-1',
+});
+
+const transcriptOf = (slug: string): Transcript => ({
+  slug,
+  model: 'small.en',
+  duration: 6000,
+  segments: [{ start: 0, end: 5, text: 'Welcome to Doughboys.' }],
+});
+
+async function setup() {
+  const episodes = new InMemoryEpisodeStore([
+    episode('300', '2022-01-01'),
+    episode('301', '2022-01-08', {
+      ratings: [{ person: 'Mike Mitchell', forks: 4, unit: 'forks', raw: '4', ordered: [] }],
+    }),
+    episode('302', '2022-01-15'),
+  ]);
+  const early = new MemoryEarlyStore();
+  await early.put(record('Episode 300 with Andrea Jin', 'transcribed'));
+  await early.put(record('Episode 301 with Andrea Jin', 'transcribed'));
+  await early.put(record('Episode 302 with Andrea Jin', 'done'));
+  const transcripts = new FakeTranscripts();
+  for (const n of ['300', '301', '302']) {
+    const slug = `Episode ${n} with Andrea Jin`;
+    transcripts.saved.set(`transcripts/episode-${n}-with-andrea-jin.json`, transcriptOf(slug));
+  }
+  return { episodes, early, transcripts };
+}
+
+describe('exportTranscripts', () => {
+  it('writes the transcribed ones not exported yet, newest first, with title and guests', async () => {
+    const deps = await setup();
+    const files = new Map<string, ExportedTranscript>();
+    const written = await exportTranscripts({
+      ...deps,
+      has: (name) => name === 'episode-301-with-andrea-jin.json',
+      write: async (name, exported) => void files.set(name, exported),
+    });
+    expect(written).toEqual(['Episode 300 with Andrea Jin']);
+    expect(files.get('episode-300-with-andrea-jin.json')).toMatchObject({
+      slug: 'Episode 300 with Andrea Jin',
+      number: '300',
+      releaseDate: '2022-01-01',
+      guests: ['Andrea Jin'],
+      transcript: { model: 'small.en' },
+    });
+  });
+
+  it('stops at the limit', async () => {
+    const deps = await setup();
+    const written = await exportTranscripts(
+      { ...deps, has: () => false, write: async () => {} },
+      1,
+    );
+    expect(written).toEqual(['Episode 301 with Andrea Jin']);
+  });
+});
+
+describe('importReads', () => {
+  const read = (slug: string, forks = 4) => ({
+    slug,
+    ratings: [
+      { person: ' Mike Mitchell ', forks, unit: 'forks', ordered: ['Fries'], at: '1:30:00' },
+    ],
+    items: [{ item: 'Fries', person: 'Mike Mitchell', verdict: 'loved', note: 'crispy' }],
+    snackOrWack: [],
+    scoreChanges: [],
+  });
+
+  it('stores reads as finished episodes and checks them against the wiki', async () => {
+    const deps = await setup();
+    const result = await importReads(
+      deps,
+      [{ file: 'a.json', read: read('Episode 301 with Andrea Jin') }],
+      { now: NOW },
+    );
+    expect(result).toEqual({ imported: ['Episode 301 with Andrea Jin'], skipped: [] });
+    const stored = await deps.early.get('Episode 301 with Andrea Jin');
+    expect(stored).toMatchObject({
+      status: 'done',
+      kind: 'backlog',
+      ratings: [{ person: 'Mike Mitchell', forks: 4 }],
+      insights: { items: [{ item: 'Fries', verdict: 'loved' }] },
+      readAt: NOW.toISOString(),
+      check: '1/1 found, 1 exact',
+    });
+    expect(stored?.taskArn).toBeUndefined();
+  });
+
+  it('never replaces a read through the API unless forced, and rejects bad files', async () => {
+    const deps = await setup();
+    const result = await importReads(deps, [
+      { file: 'done.json', read: read('Episode 302 with Andrea Jin') },
+      { file: 'unknown.json', read: read('Episode 999 with Nobody') },
+      { file: 'bad.json', read: { slug: 'Episode 300 with Andrea Jin', ratings: 'four forks' } },
+    ]);
+    expect(result.imported).toEqual([]);
+    expect(result.skipped.map((s) => s.reason)).toEqual([
+      'already done',
+      'no episode "Episode 999 with Nobody"',
+      expect.stringContaining("doesn't fit the schema"),
+    ]);
+
+    const forced = await importReads(
+      deps,
+      [{ file: 'done.json', read: read('Episode 302 with Andrea Jin', 2) }],
+      { force: true },
+    );
+    expect(forced.imported).toEqual(['Episode 302 with Andrea Jin']);
+  });
+});

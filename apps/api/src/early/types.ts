@@ -10,6 +10,11 @@ export type EarlyStatus =
   | 'transcribing'
   /** Transcribed; Claude is reading the scores (again). */
   | 'reading'
+  /**
+   * Back catalogue, transcribed and kept for reading outside Claude's API (ADR 0026): exported
+   * by the transcripts repo's workflow, read there, and imported back as `done`.
+   */
+  | 'transcribed'
   | 'done'
   | 'no_scores'
   /** Claude couldn't read the transcript; see `error`. Not retried on its own after twice. */
@@ -21,6 +26,8 @@ export type EarlyStatus =
 export interface EarlyRecord {
   slug: string;
   status: EarlyStatus;
+  /** Queued as part of the back catalogue (ADR 0026), not as a new episode or a test run. */
+  kind?: 'backlog';
   /** Transcription starts so far (a Spot task can be interrupted; we retry a few times). */
   attempts: number;
   /** When it was queued, or when the latest transcription started (ISO). */

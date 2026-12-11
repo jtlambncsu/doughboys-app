@@ -40,6 +40,13 @@ export interface ApiStackProps extends StackProps {
   earlyScoresPublic?: boolean;
   /** Most hours of episode audio transcribed per month. Default 40. */
   earlyAudioCapHours?: number;
+  /** The back catalogue (ADR 0026): transcribe it, and whether Claude's API reads it. */
+  earlyBacklog?: boolean;
+  earlyReadBacklog?: boolean;
+  /** Transcriptions running at once. */
+  earlyMaxRunning?: number;
+  /** The private repo that exports transcripts and imports reads (ADR 0026). */
+  transcriptsRepo?: { repo: string; ids?: { owner: number; repo: number } };
   /** Show item verdicts, Snack or Wack and score changes from the audio (ADR 0019). */
   audioInsightsPublic?: boolean;
 }
@@ -293,6 +300,10 @@ export class ApiStack extends Stack {
       insightsPublic: props.audioInsightsPublic ?? false,
       // 40 hours for anything plus 12 set aside for new episodes (ADR 0016).
       capHours: props.earlyAudioCapHours ?? 52,
+      backlog: props.earlyBacklog ?? false,
+      readBacklog: props.earlyReadBacklog ?? false,
+      maxRunning: props.earlyMaxRunning ?? 1,
+      ...(props.transcriptsRepo && { transcriptsRepo: props.transcriptsRepo }),
       alertsTopic: ops.alertsTopic,
       functionDefaults: shared,
       entry: repoPath,

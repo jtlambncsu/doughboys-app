@@ -13,7 +13,12 @@ import {
 } from 'aws-cdk-lib/aws-ecs';
 import { Rule, Schedule } from 'aws-cdk-lib/aws-events';
 import { LambdaFunction } from 'aws-cdk-lib/aws-events-targets';
-import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
+import {
+  OidcProviderNative,
+  OpenIdConnectPrincipal,
+  PolicyStatement,
+  Role,
+} from 'aws-cdk-lib/aws-iam';
 import type { Function as LambdaFunctionResource } from 'aws-cdk-lib/aws-lambda';
 import { S3EventSource } from 'aws-cdk-lib/aws-lambda-event-sources';
 import { NodejsFunction, type NodejsFunctionProps } from 'aws-cdk-lib/aws-lambda-nodejs';
@@ -35,6 +40,20 @@ export interface EarlyScoresProps {
   insightsPublic?: boolean;
   /** Most hours of audio transcribed per calendar month. */
   capHours: number;
+  /** Also transcribe the back catalogue, newest first (ADR 0026). Default off. */
+  backlog?: boolean;
+  /**
+   * Send back-catalogue transcripts to Claude's API too. Default false: they're kept as
+   * `transcribed`, to be read outside the API and imported (ADR 0026).
+   */
+  readBacklog?: boolean;
+  /** Transcriptions running at once (default 1). More need a larger Fargate Spot quota. */
+  maxRunning?: number;
+  /**
+   * The private repo (`owner/repo`, plus its numeric IDs) whose workflows on `main` may export
+   * kept transcripts and import reads (ADR 0026). Omit for no such role.
+   */
+  transcriptsRepo?: { repo: string; ids?: { owner: number; repo: number } };
   alertsTopic?: ITopic;
   functionDefaults: Partial<NodejsFunctionProps>;
   entry: (file: string) => string;
@@ -128,6 +147,7 @@ export class EarlyScores extends Construct {
         EARLY_TABLE: table.tableName,
         TRANSCRIPTS_BUCKET: bucket.bucketName,
         ANTHROPIC_KEY_PARAMETER: props.anthropicKeyName,
+        EARLY_READ_BACKLOG: String(props.readBacklog ?? false),
         ...alerts,
       },
       logGroup: logs('ReadLogs'),
@@ -160,8 +180,9 @@ export class EarlyScores extends Construct {
         // To read a saved transcript again instead of transcribing again after a failure.
         TRANSCRIPTS_BUCKET: bucket.bucketName,
         READ_FUNCTION: readFn.functionName,
-        // One at a time: fits any account's Fargate allowance and keeps surprises small.
-        EARLY_MAX_RUNNING: '1',
+        // One at a time by default: fits any account's Fargate allowance.
+        EARLY_MAX_RUNNING: String(props.maxRunning ?? 1),
+        EARLY_BACKLOG: String(props.backlog ?? false),
         ...alerts,
       },
       logGroup: logs('StartLogs'),
@@ -197,11 +218,12 @@ export class EarlyScores extends Construct {
         resources: [task.taskRole.roleArn, task.obtainExecutionRole().roleArn],
       }),
     );
-    // Hourly, so queued episodes start soon after one another; new episodes arrive with the
-    // daily import (15:17 UTC) and start at 16:17.
+    // Every 20 minutes, so queued episodes start soon after one another (the back catalogue's
+    // short early episodes take ~20 minutes each); new episodes arrive with the daily import
+    // (15:17 UTC) and start at 15:37.
     new Rule(this, 'Hourly', {
-      description: 'Transcribe new Doughboys episodes for early scores, one at a time',
-      schedule: Schedule.cron({ minute: '17' }),
+      description: 'Transcribe Doughboys episodes for early scores, a few at a time',
+      schedule: Schedule.cron({ minute: '17,37,57' }),
       targets: [new LambdaFunction(startFn)],
     });
 
@@ -215,6 +237,47 @@ export class EarlyScores extends Construct {
     props.apiFn.addEnvironment('EARLY_SCORES_PUBLIC', String(props.public));
     props.apiFn.addEnvironment('AUDIO_INSIGHTS_PUBLIC', String(props.insightsPublic ?? false));
     table.grantReadData(props.apiFn);
+
+    // --- The private transcripts repo's workflows: export kept transcripts, import reads. ---
+    if (props.transcriptsRepo) {
+      const issuer = 'token.actions.githubusercontent.com';
+      const { repo, ids } = props.transcriptsRepo;
+      const [owner, name] = repo.split('/');
+      const subjects = [`repo:${repo}:ref:refs/heads/main`];
+      if (ids) {
+        subjects.unshift(`repo:${owner}@${ids.owner}/${name}@${ids.repo}:ref:refs/heads/main`);
+      }
+      const stack = Stack.of(this);
+      // The account's GitHub OIDC provider (Puzzle Log made it; the deploy role uses it too).
+      const provider = OidcProviderNative.fromOidcProviderArn(
+        this,
+        'GithubOidc',
+        `arn:${stack.partition}:iam::${stack.account}:oidc-provider/${issuer}`,
+      );
+      const transfer = new Role(this, 'TransferRole', {
+        roleName: 'doughboys-github-transcripts',
+        description: `Back-catalogue transcript export and read import for ${repo} (main only)`,
+        assumedBy: new OpenIdConnectPrincipal(provider, {
+          StringEquals: { [`${issuer}:aud`]: 'sts.amazonaws.com', [`${issuer}:sub`]: subjects },
+        }),
+      });
+      bucket.grantRead(transfer, 'transcripts/*');
+      table.grantReadWriteData(transfer);
+      props.episodes.grantReadData(transfer);
+      // To find the bucket and tables from the stack's outputs.
+      transfer.addToPolicy(
+        new PolicyStatement({
+          actions: ['cloudformation:DescribeStacks'],
+          resources: [stack.stackId],
+        }),
+      );
+      new CfnOutput(this, 'TransferRoleArn', {
+        value: transfer.roleArn,
+        description: 'Save as the AWS_ROLE_ARN variable in the private transcripts repo',
+      });
+    }
+    new CfnOutput(this, 'TranscriptsBucketName', { value: bucket.bucketName });
+    new CfnOutput(this, 'TableName', { value: table.tableName });
 
     new CfnOutput(this, 'ReadFunctionName', {
       value: readFn.functionName,

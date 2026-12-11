@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Episode, EarlyRating } from '@doughboys-app/shared';
 import type { FeedEpisode, FeedSource } from '../feed/feed.js';
 import { InMemoryEpisodeStore } from '../stores/memory.js';
@@ -496,5 +496,102 @@ describe('helpers', () => {
       [{ person: 'Nick Wiger', forks: 3.25, unit: 'forks', ordered: [] }],
     );
     expect(result).toMatchObject({ total: 1, found: 1, exact: 0 });
+  });
+});
+
+describe('the back catalogue (ADR 0026)', () => {
+  const catalogue = () =>
+    setup(
+      [
+        episode('570', '2026-11-19'), // new, unscored
+        episode('400', '2023-01-01', { averageForks: 3 }),
+        episode('450', '2024-01-01', { averageForks: 4 }),
+        episode('100', '2017-01-01'), // old and never scored by the wiki: still back catalogue
+        episode('99', '2016-12-01', { series: 'double' }), // not the main show
+      ],
+      [feedItem('570'), feedItem('450', 90), feedItem('400', 60), feedItem('100', 60)],
+    );
+
+  it('is only queued when switched on', async () => {
+    const deps = catalogue();
+    const result = await startTranscriptions(deps, { capMinutes: 6000, maxRunning: 4, now: NOW });
+    expect(result.queued).toEqual(['Episode 570 with Someone']);
+  });
+
+  it('queues every past main-show episode, after new ones, newest first', async () => {
+    const deps = catalogue();
+    const result = await startTranscriptions(deps, {
+      capMinutes: 6000,
+      maxRunning: 3,
+      backlog: true,
+      now: NOW,
+    });
+    expect(result.queued).toHaveLength(4);
+    expect(result.started).toEqual([
+      'Episode 570 with Someone',
+      'Episode 450 with Someone',
+      'Episode 400 with Someone',
+    ]);
+    expect((await deps.early.get('Episode 570 with Someone'))?.kind).toBeUndefined();
+    expect(await deps.early.get('Episode 100 with Someone')).toMatchObject({
+      status: 'queued',
+      kind: 'backlog',
+    });
+  });
+
+  it('leaves the reserve for new episodes', async () => {
+    const deps = catalogue();
+    const result = await startTranscriptions(deps, {
+      capMinutes: 330,
+      reserveMinutes: 120,
+      maxRunning: 4,
+      backlog: true,
+      now: NOW,
+    });
+    // The back catalogue stops at 210 minutes, counting the new episode's 120: 450 (90) fits,
+    // 400 (60) doesn't.
+    expect(result.started).toEqual(['Episode 570 with Someone', 'Episode 450 with Someone']);
+  });
+
+  const backlogDeps = (readBacklog?: boolean) => {
+    const deps = {
+      ...setup(
+        [episode('561', '2020-11-19', { slug: transcript.slug, title: transcript.slug })],
+        [],
+      ),
+      transcripts: { get: async () => transcript, exists: async () => true },
+      reader: reader([
+        { person: 'Mike Mitchell', forks: 3.25, unit: 'forks', ordered: [], at: '1:40:00' },
+      ]),
+      now: () => NOW,
+      ...(readBacklog !== undefined && { readBacklog }),
+    };
+    void deps.early.put({
+      slug: transcript.slug,
+      status: 'transcribing',
+      kind: 'backlog',
+      attempts: 1,
+      startedAt: NOW.toISOString(),
+      audioMinutes: 117,
+    });
+    return deps;
+  };
+
+  it('keeps back-catalogue transcripts for reading elsewhere, without Claude or an email', async () => {
+    const deps = backlogDeps();
+    const read = vi.spyOn(deps.reader, 'read');
+    expect(await readScores(deps, 'transcripts/x.json')).toEqual({
+      slug: transcript.slug,
+      transcribed: true,
+    });
+    expect(read).not.toHaveBeenCalled();
+    expect(deps.alerts.sent).toEqual([]);
+    expect((await deps.early.get(transcript.slug))?.status).toBe('transcribed');
+  });
+
+  it('reads them through the API only when asked to', async () => {
+    const deps = backlogDeps(true);
+    await readScores(deps, 'transcripts/x.json');
+    expect((await deps.early.get(transcript.slug))?.status).toBe('done');
   });
 });

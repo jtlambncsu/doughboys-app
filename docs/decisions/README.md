@@ -33,3 +33,4 @@ New decision? Copy [`0000-template.md`](0000-template.md) to the next number.
 | [0023](0023-google-and-apple-sign-in.md)            | Google and Apple sign-in, linked to existing accounts by verified email |
 | [0024](0024-theme-months.md)                        | Theme months from a hand-kept list of title prefixes                    |
 | [0025](0025-nick-vs-mitch.md)                       | Nick vs. Mitch: the hosts' scores compared on read                      |
+| [0026](0026-back-catalogue-read-outside-the-api.md) | The back catalogue: transcribed on AWS, read outside Claude's API       |
