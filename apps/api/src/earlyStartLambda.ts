@@ -10,8 +10,8 @@ import { startTranscriptions } from './early/start.js';
 import { PodcastFeedSource } from './feed/feed.js';
 
 /**
- * Runs hourly (see infra): queues new, unscored episodes and starts the next transcription
- * when none is running. Invoke it by hand with {"numbers": ["561", "560"]} to queue a test
+ * Runs every 20 minutes (see infra): queues new, unscored episodes (and, with EARLY_BACKLOG,
+ * the back catalogue) and starts the next transcriptions while there's room. Invoke it by hand with {"numbers": ["561", "560"]} to queue a test
  * run on episodes the wiki already covers; they then go one at a time.
  */
 export async function handler(event: { numbers?: string[]; force?: boolean } = {}) {
@@ -36,6 +36,7 @@ export async function handler(event: { numbers?: string[]; force?: boolean } = {
       capMinutes: Number(env.EARLY_AUDIO_CAP_HOURS ?? 52) * 60,
       reserveMinutes: Number(env.EARLY_NEW_EPISODE_RESERVE_HOURS ?? 12) * 60,
       maxRunning: Number(env.EARLY_MAX_RUNNING ?? 1),
+      backlog: env.EARLY_BACKLOG === 'true',
       ...(event.numbers && { numbers: event.numbers.map(String) }),
       ...(event.force && { force: true }),
     },

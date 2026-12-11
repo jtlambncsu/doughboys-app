@@ -43,6 +43,10 @@ conventions; when in doubt, do what Puzzle Log does.
   `EARLY_SCORES_PUBLIC`. Test with the longest episodes, not typical ones.
 - Details from the audio (ADR 0019): the same Claude read picks out food verdicts, Snack or
   Wack and score changes (`audioInsightsSchema`); shown only with `AUDIO_INSIGHTS_PUBLIC`.
+- Back catalogue (ADR 0026): `EARLY_BACKLOG` transcribes past episodes; they're kept as
+  `transcribed` and read outside Claude's API via a private transcripts repo
+  (`docs/transcripts-repo/transfer.yml`, `apps/api/scripts/exportTranscripts.ts`,
+  `importReads.ts`). This repo is public: never put transcripts in it, its branches or artifacts.
 - Leaderboard (ADR 0020): ranked by a visit-weighted score (`chainScore`); plate clubs from
   `plateFor`, membership by each chain's latest rated visit.
 - Tournaments (ADR 0017): the list of March tournaments is in `packages/shared/src/tournaments.ts`

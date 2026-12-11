@@ -383,12 +383,13 @@ describe('early scores from audio (ADR 0016)', () => {
         Variables: Match.objectLike({
           EARLY_AUDIO_CAP_HOURS: '52',
           EARLY_MAX_RUNNING: '1',
+          EARLY_BACKLOG: 'false',
           ECS_CONTAINER: 'Transcriber',
         }),
       },
     });
     template.hasResourceProperties('AWS::Events::Rule', {
-      ScheduleExpression: 'cron(17 * * * ? *)',
+      ScheduleExpression: 'cron(17,37,57 * * * ? *)',
     });
   });
 
@@ -432,6 +433,55 @@ describe('early scores from audio (ADR 0016)', () => {
     expect(apiEnv(template)).toContain('"AUDIO_INSIGHTS_PUBLIC":"false"');
     expect(apiEnv(switchedOn)).toContain('"EARLY_SCORES_PUBLIC":"true"');
     expect(JSON.stringify(switchedOn.toJSON())).toContain('"EARLY_AUDIO_CAP_HOURS":"20"');
+  });
+
+  describe('the back catalogue (ADR 0026)', () => {
+    const backlog = build({
+      earlyBacklog: true,
+      earlyMaxRunning: 3,
+      transcriptsRepo: { repo: 'owner/transcripts', ids: { owner: 1, repo: 2 } },
+    });
+    const variables = (t: Template) => JSON.stringify(t.toJSON());
+
+    it('is off, and never sent to Claude’s API, unless switched on', () => {
+      expect(variables(template)).toContain('"EARLY_READ_BACKLOG":"false"');
+      expect(variables(template)).not.toContain('doughboys-github-transcripts');
+      expect(variables(backlog)).toContain('"EARLY_BACKLOG":"true"');
+      expect(variables(backlog)).toContain('"EARLY_MAX_RUNNING":"3"');
+      expect(variables(backlog)).toContain('"EARLY_READ_BACKLOG":"false"');
+    });
+
+    it('lets only main of the private transcripts repo export transcripts and import reads', () => {
+      backlog.hasResourceProperties('AWS::IAM::Role', {
+        RoleName: 'doughboys-github-transcripts',
+        AssumeRolePolicyDocument: {
+          Statement: [
+            Match.objectLike({
+              Action: 'sts:AssumeRoleWithWebIdentity',
+              Condition: {
+                StringEquals: {
+                  'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
+                  'token.actions.githubusercontent.com:sub': [
+                    'repo:owner@1/transcripts@2:ref:refs/heads/main',
+                    'repo:owner/transcripts:ref:refs/heads/main',
+                  ],
+                },
+              },
+            }),
+          ],
+        },
+      });
+      const policies = JSON.stringify(
+        backlog.findResources('AWS::IAM::Policy', {
+          Properties: { Roles: [{ Ref: Match.stringLikeRegexp('EarlyScoresTransferRole') }] },
+        }),
+      );
+      expect(policies).toContain('s3:GetObject');
+      expect(policies).not.toContain('s3:PutObject');
+      expect(policies).toContain('dynamodb:PutItem');
+      expect(policies).toContain('cloudformation:DescribeStacks');
+      expect(policies).not.toContain('ssm:');
+    });
   });
 });
 

@@ -1,0 +1,92 @@
+# Workflow for the PRIVATE transcripts repo (ADR 0026), saved there as
+# .github/workflows/transfer.yml. Never run it from this public repo: it would publish transcripts.
+#
+# - Export: every two hours, copy back-catalogue transcripts kept as `transcribed` from S3 into
+#   transcripts/ on main of the private repo, where they're read.
+# - Import: when reads are merged into reads/ on main, store them as finished episodes.
+#
+# Both use the doughboys-github-transcripts role (infra/lib/earlyScores.ts), which only
+# workflows on main of the private repo can assume. Set its ARN (the DoughboysApi stack output
+# EarlyScoresTransferRoleArn…) as the AWS_ROLE_ARN variable in the private repo.
+name: Transfer
+
+on:
+  schedule:
+    - cron: '47 */2 * * *'
+  push:
+    branches: [main]
+    paths: ['reads/**']
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'export (transcripts from S3) or import (reads/)'
+        type: choice
+        options: [export, import]
+        default: export
+      force:
+        description: 'Import: replace episodes already read through the API too'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write # commit exported transcripts
+  id-token: write # assume the AWS role
+
+jobs:
+  transfer:
+    if: vars.AWS_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    concurrency:
+      group: transfer
+      cancel-in-progress: false
+    env:
+      ACTION: ${{ github.event_name == 'push' && 'import' || inputs.action || 'export' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: store
+      # The app's code is public; only the transcripts and reads live here.
+      - uses: actions/checkout@v7
+        with:
+          repository: jtlambncsu/doughboys-app
+          path: app
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: app/.nvmrc
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+        working-directory: app
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+      - name: Find the bucket and tables
+        run: |
+          output() {
+            aws cloudformation describe-stacks --stack-name DoughboysApi \
+              --query "Stacks[0].Outputs[?starts_with(OutputKey,'$1')].OutputValue" --output text
+          }
+          echo "TRANSCRIPTS_BUCKET=$(output EarlyScoresTranscriptsBucketName)" >> "$GITHUB_ENV"
+          echo "EARLY_TABLE=$(output EarlyScoresTableName)" >> "$GITHUB_ENV"
+          echo "EPISODES_TABLE=$(output EpisodesTableName)" >> "$GITHUB_ENV"
+      - name: Export new transcripts
+        if: env.ACTION == 'export'
+        working-directory: app/apps/api
+        run: npx tsx scripts/exportTranscripts.ts "$GITHUB_WORKSPACE/store/transcripts"
+      - name: Commit them
+        if: env.ACTION == 'export'
+        working-directory: store
+        run: |
+          git add -A transcripts
+          if git diff --cached --quiet; then echo "Nothing new."; exit 0; fi
+          git -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -q -m "Transcripts to read ($(git diff --cached --name-only | wc -l) new)"
+          git push origin HEAD:main
+      - name: Import the reads
+        if: env.ACTION == 'import'
+        working-directory: app/apps/api
+        env:
+          FORCE: ${{ inputs.force && '--force' || '' }}
+        run: npx tsx scripts/importReads.ts "$GITHUB_WORKSPACE/store/reads" $FORCE

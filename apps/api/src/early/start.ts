@@ -39,8 +39,17 @@ export interface StartOptions {
    * scored stop at capMinutes - reserveMinutes, so they can't crowd out a new release.
    */
   reserveMinutes?: number;
-  /** Transcriptions running at once. One fits any account's Fargate allowance. */
+  /**
+   * Transcriptions running at once. One fits any account's Fargate allowance; more need a
+   * larger Fargate Spot vCPU quota (4 vCPUs each, shared with the owner's other apps).
+   */
   maxRunning?: number;
+  /**
+   * The back catalogue (ADR 0026): also queue every past main-show episode that has no record
+   * yet, scored or not. They wait behind new episodes and test runs, newest first, and like
+   * test runs they leave the reserve for new episodes.
+   */
+  backlog?: boolean;
   /** Test runs: queue these episode numbers, even if the wiki already has their scores. */
   numbers?: string[];
   /** With `numbers`: queue them again even if already done. */
@@ -62,7 +71,7 @@ const isFresh = (record: EarlyRecord, now: Date) =>
   now.getTime() - Date.parse(record.startedAt) < STALE_MS;
 
 /**
- * Runs hourly (ADR 0016). First it queues episodes that need early scores: new main-show
+ * Runs every 20 minutes (ADR 0016, 0026). First it queues episodes that need early scores: new main-show
  * episodes the wiki hasn't scored, released in the last few weeks, plus any test-run numbers.
  * Then it starts queued ones while fewer than `maxRunning` are transcribing: unscored episodes
  * first, so a test run never holds up a new episode. Each start first
@@ -75,6 +84,7 @@ export async function startTranscriptions(
     capMinutes,
     reserveMinutes = 0,
     maxRunning = 1,
+    backlog = false,
     numbers,
     force = false,
     now = new Date(),
@@ -89,13 +99,16 @@ export async function startTranscriptions(
   const episodes = await deps.episodes.listEpisodes();
   // Episodes the wiki has scored only matter for test runs, so they wait their turn.
   const scored = new Set(episodes.filter((e) => e.averageForks !== undefined).map((e) => e.slug));
+  const isNew = (episode: (typeof episodes)[number]) =>
+    episode.series === 'main' &&
+    episode.averageForks === undefined &&
+    (episode.releaseDate ?? '') >= recentSince;
   const wanted = episodes.filter((episode) =>
     numbers
       ? episode.series === 'main' && numbers.includes(episode.number ?? '')
-      : episode.series === 'main' &&
-        episode.averageForks === undefined &&
-        (episode.releaseDate ?? '') >= recentSince,
+      : isNew(episode) || (backlog && episode.series === 'main' && Boolean(episode.number)),
   );
+  const releaseDates = new Map(episodes.map((e) => [e.slug, e.releaseDate ?? '']));
   const records = new Map((await deps.early.all()).map((r) => [r.slug, r]));
   for (const episode of wanted) {
     const existing = records.get(episode.slug);
@@ -113,6 +126,7 @@ export async function startTranscriptions(
       startedAt: now.toISOString(),
       audioMinutes: Math.ceil((item.durationSeconds ?? DEFAULT_MINUTES * 60) / 60),
       audioUrl: item.audioUrl,
+      ...(!numbers && !isNew(episode) && { kind: 'backlog' as const }),
     };
     await deps.early.put(record);
     records.set(record.slug, record);
@@ -202,10 +216,14 @@ export async function startTranscriptions(
         r.status === 'queued' ||
         (r.status === 'transcribing' && !isFresh(r, now) && r.attempts < MAX_ATTEMPTS),
     )
+    // New episodes first, then test runs, then the back catalogue (newest first).
     .sort(
       (a, b) =>
-        Number(scored.has(a.slug)) - Number(scored.has(b.slug)) ||
-        a.startedAt.localeCompare(b.startedAt),
+        Number(a.kind === 'backlog') - Number(b.kind === 'backlog') ||
+        (a.kind === 'backlog'
+          ? (releaseDates.get(b.slug) ?? '').localeCompare(releaseDates.get(a.slug) ?? '')
+          : Number(scored.has(a.slug)) - Number(scored.has(b.slug)) ||
+            a.startedAt.localeCompare(b.startedAt)),
     );
   const month = now.toISOString().slice(0, 7);
   const capped: string[] = [];
@@ -216,8 +234,12 @@ export async function startTranscriptions(
       skip(record.slug, 'no audio url');
       continue;
     }
-    // Test runs (episodes the wiki scored) leave the reserve for new episodes.
-    const limit = scored.has(record.slug) ? capMinutes - reserveMinutes : capMinutes;
+    // Test runs (episodes the wiki scored) and the back catalogue leave the reserve for new
+    // episodes.
+    const limit =
+      scored.has(record.slug) || record.kind === 'backlog'
+        ? capMinutes - reserveMinutes
+        : capMinutes;
     if (!(await deps.early.claimMinutes(month, record.audioMinutes, limit))) {
       capped.push(record.slug);
       continue;
@@ -250,8 +272,8 @@ export async function startTranscriptions(
 
   if (capped.length) {
     for (const slug of capped) skip(slug, 'monthly cap reached');
-    // Email once a day at most: only from the run in the 16:00 UTC hour.
-    if (now.getUTCHours() === 16) {
+    // Email once a day at most: only from the first run in the 16:00 UTC hour.
+    if (now.getUTCHours() === 16 && now.getUTCMinutes() < 20) {
       await deps.alerts.send(
         'Doughboys App: early scores paused for the month',
         [

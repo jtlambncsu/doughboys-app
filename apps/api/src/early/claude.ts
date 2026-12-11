@@ -6,7 +6,7 @@ import type { EpisodeReading, ScoreReader, Transcript } from './types.js';
 
 const MODEL = 'claude-opus-5-5';
 
-const SYSTEM_PROMPT = `You read automatic transcripts of Doughboys, a comedy podcast where Nick Wiger and Mike Mitchell ("Mitch") review a chain restaurant with a guest. Near the end of the review, each person gives the restaurant a score. Your job is to find each score.
+export const SYSTEM_PROMPT = `You read automatic transcripts of Doughboys, a comedy podcast where Nick Wiger and Mike Mitchell ("Mitch") review a chain restaurant with a guest. Near the end of the review, each person gives the restaurant a score. Your job is to find each score.
 
 How scores work on the show:
 - Scores are in forks, out of 5. A fork has four tines, so a tine is a quarter fork: "three forks and a tine" is 3.25, "four forks, two tines" is 4.5, "a fork and three tines" is 1.75, "two tines" is 0.5. Plain halves ("three and a half forks") also happen.
@@ -42,7 +42,8 @@ snackOrWack: the Snack or Wack segment, if there is one: each person's "snack" o
 
 scoreChanges: anyone changing a score they gave in an earlier episode ("I'd bump Taco Bell up to 4.5 now"): person, restaurant (by name), from (the old score if they say it, else null), to, at (timestamp). Only real changes to a past score, not this episode's verdict or jokes.`;
 
-const resultSchema = z.object({
+/** What one read returns; reads made outside the API are checked against it too (ADR 0026). */
+export const readingSchema = z.object({
   items: audioInsightsSchema.shape.items,
   snackOrWack: audioInsightsSchema.shape.snackOrWack,
   scoreChanges: audioInsightsSchema.shape.scoreChanges,
@@ -94,7 +95,7 @@ export class ClaudeScoreReader implements ScoreReader {
       model: MODEL,
       max_tokens: 32000,
       // Picking the real verdicts out of three hours of banter takes some care.
-      output_config: { effort: 'medium', format: betaZodOutputFormat(resultSchema) },
+      output_config: { effort: 'medium', format: betaZodOutputFormat(readingSchema) },
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
       system: SYSTEM_PROMPT,

@@ -20,6 +20,7 @@ export async function handler(event: Partial<S3Event> & { slugs?: string[] }) {
     early: new DynamoEarlyStore(env.EARLY_TABLE!),
     reader: new ClaudeScoreReader(apiKeyFromSsm(env.ANTHROPIC_KEY_PARAMETER!)),
     alerts: new SnsAlerts(env.ALERTS_TOPIC_ARN),
+    readBacklog: env.EARLY_READ_BACKLOG === 'true',
   };
   const keys = [
     // S3 event keys are URL-encoded, with "+" for spaces.

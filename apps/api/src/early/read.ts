@@ -21,6 +21,12 @@ export interface ReadDeps {
   reader: ScoreReader;
   alerts: Alerts;
   now?: () => Date;
+  /**
+   * True: back-catalogue transcripts go to Claude's API like any other. Otherwise (the default)
+   * they're kept as `transcribed`, to be read outside the API and imported (ADR 0026). New
+   * episodes and test runs are read either way.
+   */
+  readBacklog?: boolean;
 }
 
 /** "with Raina Huang" → ["Raina Huang"]; "with A, B and C" → three names. */
@@ -91,13 +97,18 @@ export async function readScores(deps: ReadDeps, key: string) {
   }
   const episode = await deps.episodes.getEpisode(transcript.slug);
   if (!episode) throw new Error(`No episode ${transcript.slug} for transcript ${key}`);
+  const existing = await deps.early.get(episode.slug);
+
+  if (existing?.kind === 'backlog' && !deps.readBacklog) {
+    await deps.early.put({ ...existing, status: 'transcribed' });
+    return { slug: episode.slug, transcribed: true };
+  }
 
   const guests = episode.guests.length ? episode.guests : guestsFromTitle(episode.title);
   const { ratings, insights } = await deps.reader.read(transcript, {
     title: episode.title,
     guests,
   });
-  const existing = await deps.early.get(episode.slug);
   const comparison = episode.ratings.length ? compareScores(episode.ratings, ratings) : undefined;
 
   await deps.early.put({
