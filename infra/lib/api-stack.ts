@@ -256,6 +256,9 @@ export class ApiStack extends Stack {
       ['/api/me/ratings', [HttpMethod.GET]],
       ['/api/chains/{slug}/rating', [HttpMethod.PUT, HttpMethod.DELETE]],
       ['/api/chains/{slug}/ratings/{id}/report', [HttpMethod.POST]],
+      // The admin page (ADR 0027); the API also checks the admins group.
+      ['/api/admin/early', [HttpMethod.GET]],
+      ['/api/admin/early/queue', [HttpMethod.POST]],
     ];
     for (const [path, methods] of signedIn) {
       api.addRoutes({ path, methods, integration, authorizer });

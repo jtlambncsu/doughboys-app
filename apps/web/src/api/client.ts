@@ -1,4 +1,5 @@
 import type {
+  AdminEarly,
   Chain,
   ChainDetail,
   ChainRatings,
@@ -8,6 +9,7 @@ import type {
   ThemeDetail,
   ThemeSummary,
   FanRating,
+  QueueEarlyResult,
   MyRating,
   Profile,
   RatingInput,
@@ -40,7 +42,9 @@ function messageFor(status: number, body: unknown) {
   const error = (body as { error?: string; issues?: { message: string }[] } | null) ?? {};
   if (status === 400 && error.issues?.length) return error.issues[0]!.message;
   if (status === 401) return 'Your session has expired. Sign in again.';
+  if (status === 403) return 'Only admins can do that.';
   if (status === 404) return 'Not found';
+  if (status === 503 && error.error) return error.error;
   if ((status === 409 || status === 400) && error.error) return error.error;
   return `Request failed: ${status}`;
 }
@@ -113,6 +117,15 @@ export function createDoughboysApi(getAccessToken: GetAccessToken = async () => 
         `${chainPath(slug)}/ratings/${encodeURIComponent(ratingId)}/report`,
         { method: 'POST', body: input, auth: true },
       ),
+
+    // The admin page (ADR 0027).
+    adminEarly: () => request<AdminEarly>('/admin/early', { auth: true }),
+    queueEarly: (numbers: string[]) =>
+      request<QueueEarlyResult>('/admin/early/queue', {
+        method: 'POST',
+        body: { numbers },
+        auth: true,
+      }),
   };
 }
 

@@ -98,6 +98,8 @@ describe('ApiStack', () => {
       'PUT /api/chains/{slug}/rating',
       'DELETE /api/chains/{slug}/rating',
       'POST /api/chains/{slug}/ratings/{id}/report',
+      'GET /api/admin/early',
+      'POST /api/admin/early/queue',
     ]) {
       template.hasResourceProperties('AWS::ApiGatewayV2::Route', {
         RouteKey: routeKey,
@@ -433,6 +435,39 @@ describe('early scores from audio (ADR 0016)', () => {
     expect(apiEnv(template)).toContain('"AUDIO_INSIGHTS_PUBLIC":"false"');
     expect(apiEnv(switchedOn)).toContain('"EARLY_SCORES_PUBLIC":"true"');
     expect(JSON.stringify(switchedOn.toJSON())).toContain('"EARLY_AUDIO_CAP_HOURS":"20"');
+  });
+
+  it('gives the admin page (ADR 0027) an admins group and the starter to queue through', () => {
+    template.hasResourceProperties('AWS::Cognito::UserPoolGroup', { GroupName: 'admins' });
+    const [apiFn] = Object.values(
+      template.findResources('AWS::Lambda::Function', {
+        Properties: {
+          Handler: 'index.handler',
+          Environment: { Variables: Match.objectLike({ USER_POOL_ID: Match.anyValue() }) },
+        },
+      }),
+    ) as {
+      Properties: {
+        Role: { 'Fn::GetAtt': [string, string] };
+        Environment: { Variables: Record<string, unknown> };
+      };
+    }[];
+    expect(apiFn!.Properties.Environment.Variables).toMatchObject({
+      EARLY_START_FUNCTION: { Ref: expect.stringMatching(/StartFunction/) },
+      EARLY_AUDIO_CAP_HOURS: '52',
+      EARLY_MAX_RUNNING: '1',
+      EARLY_BACKLOG: 'false',
+      EARLY_READ_BACKLOG: 'false',
+    });
+    // The API's role may invoke the starter.
+    const apiRole = apiFn!.Properties.Role['Fn::GetAtt'][0];
+    const apiPolicies = JSON.stringify(
+      template.findResources('AWS::IAM::Policy', {
+        Properties: { Roles: [{ Ref: apiRole }] },
+      }),
+    );
+    expect(apiPolicies).toContain('"lambda:InvokeFunction"');
+    expect(apiPolicies).toContain('EarlyScoresStartFunction');
   });
 
   describe('the back catalogue (ADR 0026)', () => {

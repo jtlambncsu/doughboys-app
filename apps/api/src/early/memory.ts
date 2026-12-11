@@ -35,6 +35,10 @@ export class MemoryEarlyStore implements EarlyStore {
   async releaseMinutes(month: string, minutes: number) {
     this.usage.set(month, (this.usage.get(month) ?? 0) - minutes);
   }
+
+  async minutesUsed(month: string) {
+    return this.usage.get(month) ?? 0;
+  }
 }
 
 export class FakeRunner implements TranscriptionRunner {

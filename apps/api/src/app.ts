@@ -1,6 +1,14 @@
 import express, { type ErrorRequestHandler } from 'express';
 import cors from 'cors';
-import { noUser, type ResolveUser } from './auth.js';
+import {
+  ADMIN_GROUP,
+  noGroups,
+  noUser,
+  requireGroup,
+  requireUser,
+  type ResolveGroups,
+  type ResolveUser,
+} from './auth.js';
 import { createCatalog } from './catalog.js';
 import type { EarlyStore } from './early/types.js';
 import { InMemoryDraftStore } from './drafts/memory.js';
@@ -23,6 +31,7 @@ import type {
   ReportNotifier,
   ReportStore,
 } from './fans/types.js';
+import { adminRouter, type AdminDeps } from './routes/admin.js';
 import { episodesRouter } from './routes/episodes.js';
 import { fansRouter } from './routes/fans.js';
 import { InMemoryEpisodeStore } from './stores/memory.js';
@@ -40,6 +49,10 @@ export interface AppDeps {
   notifier?: ReportNotifier;
   /** Who's signed in. Defaults to nobody, so a misconfigured app fails closed. */
   resolveUser?: ResolveUser;
+  /** The caller's Cognito groups; the admin API needs `admins`. Defaults to none. */
+  resolveGroups?: ResolveGroups;
+  /** The admin page's view of early scores and its queue (ADR 0027). Omit: 503. */
+  admin?: AdminDeps;
   /** Origins allowed to call the API from a browser. Omit to allow any origin. */
   allowedOrigins?: string[];
   /**
@@ -69,6 +82,8 @@ export function createApp({
   reportStore = new InMemoryReportStore(),
   notifier = new FakeReportNotifier(),
   resolveUser = noUser,
+  resolveGroups = noGroups,
+  admin,
   allowedOrigins,
   earlyScores,
   showEarlyScores = true,
@@ -110,6 +125,14 @@ export function createApp({
       resolveUser,
       clock,
     }),
+  );
+
+  // Only for members of the Cognito "admins" group (ADR 0027).
+  app.use(
+    '/api/admin',
+    requireUser(resolveUser),
+    requireGroup(ADMIN_GROUP, resolveGroups),
+    adminRouter(admin, { episodes: store, clock }),
   );
 
   app.use('/api', (_req, res) => {

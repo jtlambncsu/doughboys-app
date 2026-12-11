@@ -9,10 +9,13 @@ import { clearLinkedSignInRetry, retryLinkedSignIn } from './linking';
 const localDevFan: FanAuth = {
   status: 'signedIn',
   email: 'local-dev@example.com',
+  isAdmin: true, // the local API treats the dev fan as an admin too
   signIn: () => {},
   signOut: () => {},
   forget: async () => {},
 };
+
+const inGroup = (claim: unknown, group: string) => Array.isArray(claim) && claim.includes(group);
 
 function CognitoFan({ children, onSignOut }: { children: ReactNode; onSignOut: () => void }) {
   const auth = useAuth();
@@ -24,6 +27,7 @@ function CognitoFan({ children, onSignOut }: { children: ReactNode; onSignOut: (
   const fan: FanAuth = {
     status: auth.isLoading ? 'loading' : auth.isAuthenticated ? 'signedIn' : 'signedOut',
     email: auth.user?.profile.email,
+    isAdmin: inGroup(auth.user?.profile['cognito:groups'], 'admins'),
     signIn: () =>
       void auth.signinRedirect({
         state: { returnTo: window.location.pathname + window.location.search },

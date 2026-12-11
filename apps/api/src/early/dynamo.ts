@@ -69,4 +69,11 @@ export class DynamoEarlyStore implements EarlyStore {
       }),
     );
   }
+
+  async minutesUsed(month: string) {
+    const result = await this.client.send(
+      new GetCommand({ TableName: this.tableName, Key: { slug: `${USAGE_PREFIX}${month}` } }),
+    );
+    return Number(result.Item?.minutes ?? 0);
+  }
 }

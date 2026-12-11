@@ -237,6 +237,13 @@ export class EarlyScores extends Construct {
     props.apiFn.addEnvironment('EARLY_SCORES_PUBLIC', String(props.public));
     props.apiFn.addEnvironment('AUDIO_INSIGHTS_PUBLIC', String(props.insightsPublic ?? false));
     table.grantReadData(props.apiFn);
+    // The admin page (ADR 0027) shows the starter's settings and queues episodes through it.
+    props.apiFn.addEnvironment('EARLY_START_FUNCTION', startFn.functionName);
+    props.apiFn.addEnvironment('EARLY_AUDIO_CAP_HOURS', String(props.capHours));
+    props.apiFn.addEnvironment('EARLY_MAX_RUNNING', String(props.maxRunning ?? 1));
+    props.apiFn.addEnvironment('EARLY_BACKLOG', String(props.backlog ?? false));
+    props.apiFn.addEnvironment('EARLY_READ_BACKLOG', String(props.readBacklog ?? false));
+    startFn.grantInvoke(props.apiFn);
 
     // --- The private transcripts repo's workflows: export kept transcripts, import reads. ---
     if (props.transcriptsRepo) {
