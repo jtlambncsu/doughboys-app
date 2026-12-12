@@ -11,7 +11,9 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as ErasRouteImport } from './routes/eras'
 import { Route as MeRouteImport } from './routes/me'
+import { Route as MenuRouteImport } from './routes/menu'
 import { Route as NickVsMitchRouteImport } from './routes/nick-vs-mitch'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RankingsRouteImport } from './routes/rankings'
@@ -38,9 +40,19 @@ const AdminRoute = AdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ErasRoute = ErasRouteImport.update({
+  id: '/eras',
+  path: '/eras',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MeRoute = MeRouteImport.update({
   id: '/me',
   path: '/me',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MenuRoute = MenuRouteImport.update({
+  id: '/menu',
+  path: '/menu',
   getParentRoute: () => rootRouteImport,
 } as any)
 const NickVsMitchRoute = NickVsMitchRouteImport.update({
@@ -122,7 +134,9 @@ const TournamentsSlugRoute = TournamentsSlugRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/eras': typeof ErasRoute
   '/me': typeof MeRoute
+  '/menu': typeof MenuRoute
   '/nick-vs-mitch': typeof NickVsMitchRoute
   '/privacy': typeof PrivacyRoute
   '/rankings': typeof RankingsRoute
@@ -142,7 +156,9 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/eras': typeof ErasRoute
   '/me': typeof MeRoute
+  '/menu': typeof MenuRoute
   '/nick-vs-mitch': typeof NickVsMitchRoute
   '/privacy': typeof PrivacyRoute
   '/rankings': typeof RankingsRoute
@@ -163,7 +179,9 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/eras': typeof ErasRoute
   '/me': typeof MeRoute
+  '/menu': typeof MenuRoute
   '/nick-vs-mitch': typeof NickVsMitchRoute
   '/privacy': typeof PrivacyRoute
   '/rankings': typeof RankingsRoute
@@ -185,7 +203,9 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/admin'
+    | '/eras'
     | '/me'
+    | '/menu'
     | '/nick-vs-mitch'
     | '/privacy'
     | '/rankings'
@@ -205,7 +225,9 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/admin'
+    | '/eras'
     | '/me'
+    | '/menu'
     | '/nick-vs-mitch'
     | '/privacy'
     | '/rankings'
@@ -225,7 +247,9 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/admin'
+    | '/eras'
     | '/me'
+    | '/menu'
     | '/nick-vs-mitch'
     | '/privacy'
     | '/rankings'
@@ -246,7 +270,9 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRoute
+  ErasRoute: typeof ErasRoute
   MeRoute: typeof MeRoute
+  MenuRoute: typeof MenuRoute
   NickVsMitchRoute: typeof NickVsMitchRoute
   PrivacyRoute: typeof PrivacyRoute
   RankingsRoute: typeof RankingsRoute
@@ -280,11 +306,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/eras': {
+      id: '/eras'
+      path: '/eras'
+      fullPath: '/eras'
+      preLoaderRoute: typeof ErasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/me': {
       id: '/me'
       path: '/me'
       fullPath: '/me'
       preLoaderRoute: typeof MeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/menu': {
+      id: '/menu'
+      path: '/menu'
+      fullPath: '/menu'
+      preLoaderRoute: typeof MenuRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/nick-vs-mitch': {
@@ -398,7 +438,9 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRoute,
+  ErasRoute: ErasRoute,
   MeRoute: MeRoute,
+  MenuRoute: MenuRoute,
   NickVsMitchRoute: NickVsMitchRoute,
   PrivacyRoute: PrivacyRoute,
   RankingsRoute: RankingsRoute,

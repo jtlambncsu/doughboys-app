@@ -145,6 +145,26 @@ describe('importReads', () => {
     // Without a pull request number, none is kept from an earlier import.
     expect((await deps.early.get('Episode 302 with Andrea Jin'))?.readsPr).toBeUndefined();
   });
+
+  it('replaces an earlier outside read, adding kinds and bits', async () => {
+    const deps = await setup();
+    const slug = 'Episode 301 with Andrea Jin';
+    await importReads(deps, [{ file: 'a.json', read: read(slug) }], { pr: 7 });
+    const again = {
+      ...read(slug),
+      items: [{ ...read(slug).items[0]!, kind: 'side' }],
+      bits: [{ name: 'Snack or Wack', note: 'gas station chips', at: '1:50:00' }],
+    };
+    const result = await importReads(deps, [{ file: 'a.json', read: again }], { pr: 9 });
+    expect(result.imported).toEqual([slug]);
+    expect(await deps.early.get(slug)).toMatchObject({
+      readsPr: 9,
+      insights: {
+        items: [{ item: 'Fries', kind: 'side' }],
+        bits: [{ name: 'Snack or Wack', at: '1:50:00' }],
+      },
+    });
+  });
 });
 
 describe('markExported', () => {

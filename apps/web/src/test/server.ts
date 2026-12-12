@@ -8,6 +8,8 @@ import {
   buildThemes,
   compareHosts,
   buildRankings,
+  buildMenuHallOfFame,
+  buildEras,
   themeSummary,
   chainRow,
   countPlates,
@@ -94,6 +96,13 @@ export const db = {
   ratings() {
     return new Map([...this.episodes.values()].map((e) => [e.slug, e.ratings]));
   },
+  insights() {
+    return new Map(
+      [...this.episodes.values()].flatMap((e) =>
+        e.audioInsights ? [[e.slug, e.audioInsights] as const] : [],
+      ),
+    );
+  },
   summaries() {
     return [...this.episodes.values()]
       .map(
@@ -123,6 +132,12 @@ export const handlers = [
   }),
   http.get('/api/hosts', () => HttpResponse.json(compareHosts(db.summaries(), db.ratings()))),
   http.get('/api/rankings', () => HttpResponse.json(buildRankings(db.summaries(), db.ratings()))),
+  http.get('/api/menu', () =>
+    HttpResponse.json(buildMenuHallOfFame(db.summaries(), db.ratings(), db.insights())),
+  ),
+  http.get('/api/eras', () =>
+    HttpResponse.json(buildEras(db.summaries(), db.ratings(), db.insights())),
+  ),
   http.get('/api/guests', () =>
     HttpResponse.json(
       [...indexGuests(db.summaries()).values()]

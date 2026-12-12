@@ -14,6 +14,16 @@ const PAGES = [
       'Each host’s favourite chains, scores by food type, and the harshest and kindest scorers.',
   },
   {
+    to: '/menu',
+    title: 'Menu hall of fame',
+    blurb: 'The dishes they loved and hated most, and the ones ordered most.',
+  },
+  {
+    to: '/eras',
+    title: 'Era changes',
+    blurb: 'How the scores, the guests and the bits shifted over the years.',
+  },
+  {
     to: '/nick-vs-mitch',
     title: 'Nick vs. Mitch',
     blurb: 'How the hosts’ scores compare, head to head and year by year.',

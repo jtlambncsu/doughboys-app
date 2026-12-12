@@ -1,7 +1,7 @@
 import Anthropic, { type ClientOptions } from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod';
-import { audioInsightsSchema, timestampOf } from '@doughboys-app/shared';
+import { audioInsightsSchema, itemVerdictSchema, timestampOf } from '@doughboys-app/shared';
 import type { EpisodeReading, ScoreReader, Transcript } from './types.js';
 
 const MODEL = 'claude-opus-5-5';
@@ -44,7 +44,7 @@ scoreChanges: anyone changing a score they gave in an earlier episode ("I'd bump
 
 /** What one read returns; reads made outside the API are checked against it too (ADR 0026). */
 export const readingSchema = z.object({
-  items: audioInsightsSchema.shape.items,
+  items: z.array(itemVerdictSchema),
   snackOrWack: audioInsightsSchema.shape.snackOrWack,
   scoreChanges: audioInsightsSchema.shape.scoreChanges,
   ratings: z.array(

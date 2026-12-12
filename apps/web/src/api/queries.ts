@@ -34,6 +34,12 @@ export const hostsQueryOptions = (api: DoughboysApi) =>
 export const rankingsQueryOptions = (api: DoughboysApi) =>
   queryOptions({ queryKey: ['rankings'], queryFn: api.rankings });
 
+export const menuQueryOptions = (api: DoughboysApi) =>
+  queryOptions({ queryKey: ['menu'], queryFn: api.menu });
+
+export const erasQueryOptions = (api: DoughboysApi) =>
+  queryOptions({ queryKey: ['eras'], queryFn: api.eras });
+
 export const guestQueryOptions = (api: DoughboysApi, id: string) =>
   queryOptions({ queryKey: ['guests', 'detail', id], queryFn: () => api.guest(id) });
 

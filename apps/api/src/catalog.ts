@@ -7,7 +7,11 @@ import {
   buildThemes,
   compareHosts,
   buildRankings,
+  buildMenuHallOfFame,
+  buildEras,
   type Rankings,
+  type MenuHallOfFame,
+  type Eras,
   type Theme,
   type HostComparison,
   type Guest,
@@ -147,9 +151,22 @@ export function createCatalog(
     cacheMs,
   );
 
+  // The menu hall of fame and era changes (ADR 0029), with what the audio told us.
+  const menu = cached(
+    async (): Promise<MenuHallOfFame> =>
+      buildMenuHallOfFame(await episodes(), await ratings(), await insights()),
+    cacheMs,
+  );
+  const eras = cached(
+    async (): Promise<Eras> => buildEras(await episodes(), await ratings(), await insights()),
+    cacheMs,
+  );
+
   return {
     episodes,
     rankings,
+    menu,
+    eras,
     guests,
     ratings,
     themes,
