@@ -40,15 +40,15 @@ now, and each episode's stage.
   one is among them). Episodes queued this way aren't back catalogue: they go ahead of it, may
   use the whole cap, and are read through Claude's API (about $0.20 each), which the page says.
   Only episodes not started yet, or failed ones, can be queued; at most 25 at a time.
-- **A reading schedule panel** (shown while the back catalogue is read outside the API): when
-  it's read and how fast it's going. The back catalogue is read by a scheduled Claude routine
+- **When it's read, inside the back catalogue panel** (shown while the back catalogue is read
+  outside the API): when it's read and how fast it's going, in three short paragraphs like
+  Blank Check's admin page (it started as a separate panel of its own). The back catalogue is read by a scheduled Claude routine
   that checks the transcripts repo at 8:47 AM, 12:47 PM, 4:47 PM and 8:47 PM Chicago time until
   Jan 9, 2027, starting an export first and opening a pull request of reads. The app can't see
   that routine, so its times live in `READING_SCHEDULE` (packages/shared) and must be changed by
-  hand with it. The panel shows the next check, the next scheduled export, when transcripts last
-  reached the repo, the last batch read with a link to its pull request, how many are waiting,
-  how many were read and transcribed in the last day, and a rough finish date at that rate,
-  flagged when it falls after the schedule ends. When the month's back-catalogue cap would run
+  hand with it. It shows the next check, the last batch read with a link to its pull request,
+  how many were read in the last day, and how many are transcribed a day with a rough finish
+  date at that rate, flagged when it falls after the schedule ends. When the month's back-catalogue cap would run
   out first, it says how many more episodes fit this month. The rate times transcriptions by
   `startedAt`, near enough for a daily figure.
 - **Imported reads remember their pull request** (`readsPr`): the import step asks GitHub which

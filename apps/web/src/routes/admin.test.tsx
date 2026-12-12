@@ -91,13 +91,14 @@ describe('admin page (ADR 0027)', () => {
     expect(rows[0]).toHaveTextContent(/In the transcripts repo since Dec 11, 2026/);
     expect(rows[1]).toHaveTextContent(/3 scores · outside the API/);
 
-    const schedule = screen.getByRole('region', { name: 'Reading schedule' });
-    expect(schedule).toHaveTextContent(/8:47 AM, 12:47 PM, 4:47 PM, 8:47 PM Chicago time/);
-    expect(within(schedule).getByRole('link', { name: 'pull request 1' })).toHaveAttribute(
+    // When Claude reads, inside the back catalogue panel, as on Blank Check's admin page.
+    const reading = within(backlog).getByLabelText('Reading here');
+    expect(reading).toHaveTextContent(/8:47 AM, 12:47 PM, 4:47 PM, 8:47 PM Chicago time/);
+    expect(within(reading).getByRole('link', { name: 'pull request #1' })).toHaveAttribute(
       'href',
       'https://github.com/owner/transcripts/pull/1',
     );
-    expect(schedule).toHaveTextContent(/Last batch read1 episode, Fri, Dec 11, 7:00 PM/);
+    expect(reading).toHaveTextContent(/Last batch: 1 episode loaded Fri, Dec 11, 7:00 PM/);
   });
 
   it('queues episodes that haven’t started', async () => {
