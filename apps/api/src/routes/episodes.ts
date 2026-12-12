@@ -1,6 +1,7 @@
 import { Router, type Response } from 'express';
 import {
   chainLeaderboard,
+  buildEras,
   chainSlug,
   summarizeItems,
   type AudioInsights,
@@ -162,6 +163,24 @@ export function episodesRouter(
   // Rankings (ADR 0028).
   router.get('/rankings', async (_req, res) => {
     res.json(await catalog.rankings());
+  });
+
+  // The menu hall of fame and era changes (ADR 0029). The menu is all from the audio, so it's
+  // only served once that's public; eras then leave out the bits.
+  router.get('/menu', async (_req, res) => {
+    if (!showAudioInsights) {
+      res.status(404).json({ error: 'Not available yet' });
+      return;
+    }
+    res.json(await catalog.menu());
+  });
+
+  router.get('/eras', async (_req, res) => {
+    res.json(
+      showAudioInsights
+        ? await catalog.eras()
+        : buildEras(await list(), await catalog.ratings(), new Map()),
+    );
   });
 
   // Tournaments (ADR 0017): the list without rounds, then one with everything.

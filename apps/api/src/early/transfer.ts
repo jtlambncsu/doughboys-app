@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { chainSlug } from '@doughboys-app/shared';
+import { audioInsightsSchema, bitSchema, chainSlug } from '@doughboys-app/shared';
 import type { EpisodeStore } from '../stores/types.js';
 import { readingSchema } from './claude.js';
 import { compareScores } from './compare.js';
@@ -75,8 +75,15 @@ export async function exportTranscripts(
   return written;
 }
 
-/** A read made outside the API: the episode's slug plus what the API's read returns. */
-export const outsideReadSchema = readingSchema.extend({ slug: z.string().min(1) });
+/**
+ * A read made outside the API: the episode's slug plus what the API's read returns, and
+ * optionally each item's kind and the episode's recurring bits (ADR 0029).
+ */
+export const outsideReadSchema = readingSchema.extend({
+  slug: z.string().min(1),
+  items: audioInsightsSchema.shape.items,
+  bits: z.array(bitSchema).optional(),
+});
 
 export interface ImportResult {
   imported: string[];
@@ -100,14 +107,17 @@ export async function importReads(
       result.skipped.push({ file, reason: `doesn't fit the schema: ${parsed.error.message}` });
       continue;
     }
-    const { slug, ratings: raw, items, snackOrWack, scoreChanges } = parsed.data;
+    const { slug, ratings: raw, items, snackOrWack, scoreChanges, bits } = parsed.data;
     const episode = await deps.episodes.getEpisode(slug);
     if (!episode) {
       result.skipped.push({ file, reason: `no episode "${slug}"` });
       continue;
     }
     const existing = await deps.early.get(slug);
-    if (existing?.status !== 'transcribed' && !force) {
+    // A read made here before can be replaced by a newer one (to add kinds and bits); a read
+    // through the API only with force.
+    const replaceable = existing?.status === 'transcribed' || existing?.readVia === 'import';
+    if (!replaceable && !force) {
       result.skipped.push({ file, reason: existing ? `already ${existing.status}` : 'no record' });
       continue;
     }
@@ -127,7 +137,7 @@ export async function importReads(
       slug,
       status: ratings.length ? 'done' : 'no_scores',
       ratings,
-      insights: { items, snackOrWack, scoreChanges },
+      insights: { items, snackOrWack, scoreChanges, ...(bits && { bits }) },
       readAt: now.toISOString(),
       readVia: 'import',
       ...(pr && { readsPr: pr }),

@@ -282,6 +282,24 @@ describe('audio insights (ADR 0019)', () => {
     const chain = await request(app).get('/api/chains/taco-bell');
     expect(chain.body).not.toHaveProperty('whatToOrder');
     expect(chain.body).not.toHaveProperty('scoreChanges');
+    await request(app).get('/api/menu').expect(404);
+    expect((await request(app).get('/api/eras').expect(200)).body.read).toBe(0);
+  });
+
+  it('builds the menu hall of fame and eras from what they thought', async () => {
+    const app = createApp({
+      store: episodes(),
+      earlyScores: store,
+      showAudioInsights: true,
+      cacheMs: 0,
+    });
+    const menu = await request(app).get('/api/menu').expect(200);
+    expect(menu.body.loved[0]).toMatchObject({
+      item: 'Crunchwrap Supreme',
+      chain: { slug: 'taco-bell' },
+    });
+    const eras = await request(app).get('/api/eras').expect(200);
+    expect(eras.body.read).toBeGreaterThan(0);
   });
 
   it('adds what they thought to episodes, and what to order and score changes to chains', async () => {

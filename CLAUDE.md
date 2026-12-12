@@ -63,6 +63,8 @@ conventions; when in doubt, do what Puzzle Log does.
   matched by surname, shared scores skipped.
 - Rankings (ADR 0028): `buildRankings` in `packages/shared/src/rankings.ts`; food types from the
   hand-kept `CUISINES` map (`cuisines.ts`), sorted from `scripts/exportCatalogue.ts`'s list.
+- Menu hall of fame and era changes (ADR 0029): `menu.ts`, `eras.ts`; outside reads may add each
+  item's `kind` and the episode's recurring `bits`.
 - Ideas for later are in `docs/ROADMAP.md`.
 - Shared: Zod schemas and pure logic in `packages/shared` (consumed as TypeScript source).
 - Infra: AWS CDK in `infra/`, deployed by GitHub Actions on pushes to `main` using OIDC.

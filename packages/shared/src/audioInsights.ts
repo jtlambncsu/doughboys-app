@@ -18,6 +18,53 @@ export const itemVerdictSchema = z.object({
 });
 export type ItemVerdict = z.infer<typeof itemVerdictSchema>;
 
+/** What kind of dish an item is, for the menu hall of fame (ADR 0029). Outside reads only. */
+export const itemKindSchema = z.enum([
+  'burger',
+  'chicken',
+  'pizza',
+  'taco_burrito',
+  'sandwich',
+  'side',
+  'appetizer',
+  'salad',
+  'entree',
+  'breakfast',
+  'dessert',
+  'drink',
+  'other',
+]);
+export type ItemKind = z.infer<typeof itemKindSchema>;
+
+export const ITEM_KIND_LABEL: Record<ItemKind, string> = {
+  burger: 'Burgers',
+  chicken: 'Chicken',
+  pizza: 'Pizza',
+  taco_burrito: 'Tacos and burritos',
+  sandwich: 'Sandwiches',
+  side: 'Fries and sides',
+  appetizer: 'Starters',
+  salad: 'Salads',
+  entree: 'Mains',
+  breakfast: 'Breakfast',
+  dessert: 'Desserts',
+  drink: 'Drinks',
+  other: 'Other',
+};
+
+/** An item verdict as stored: reads made outside the API also say what kind of dish it is. */
+export const storedItemVerdictSchema = itemVerdictSchema.extend({
+  kind: itemKindSchema.optional(),
+});
+export type StoredItemVerdict = z.infer<typeof storedItemVerdictSchema>;
+
+/**
+ * One of the show's recurring segments or running jokes heard in an episode, for era changes
+ * (ADR 0029): its usual name, a few words of paraphrase, and where it starts.
+ */
+export const bitSchema = z.object({ name: z.string().min(1), note: z.string(), at: z.string() });
+export type Bit = z.infer<typeof bitSchema>;
+
 export const snackOrWackSchema = z.object({
   item: z.string(),
   person: z.string(),
@@ -38,9 +85,11 @@ export const scoreChangeSchema = z.object({
 export type ScoreChange = z.infer<typeof scoreChangeSchema>;
 
 export const audioInsightsSchema = z.object({
-  items: z.array(itemVerdictSchema),
+  items: z.array(storedItemVerdictSchema),
   snackOrWack: z.array(snackOrWackSchema),
   scoreChanges: z.array(scoreChangeSchema),
+  /** Only on reads made outside the API (ADR 0026). */
+  bits: z.array(bitSchema).optional(),
 });
 export type AudioInsights = z.infer<typeof audioInsightsSchema>;
 
@@ -62,7 +111,7 @@ export const chainScoreChangeSchema = scoreChangeSchema.extend({
 });
 export type ChainScoreChange = z.infer<typeof chainScoreChangeSchema>;
 
-const itemKey = (item: string) =>
+export const itemKey = (item: string) =>
   item
     .toLowerCase()
     .replace(/[^a-z0-9 ]/g, '')
