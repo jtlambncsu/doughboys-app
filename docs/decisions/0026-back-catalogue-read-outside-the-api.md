@@ -26,7 +26,9 @@ ADR 0016 promises transcripts are never shown).
    instead. New episodes and test runs are read through the API either way. The default is off,
    so turning on the back catalogue can't run up an API bill by itself.
 3. **Faster:** `EARLY_MAX_RUNNING` (default 1) runs several transcriptions at once, and the
-   starter runs every 20 minutes instead of hourly, because early episodes are short.
+   starter runs every 5 minutes instead of hourly, so the next episode starts soon after one
+   finishes (it was every 20 minutes at first; at one episode at a time the wait added about a
+   day across the back catalogue).
 4. **A private transcripts repo** (`TRANSCRIPTS_REPO`, `TRANSCRIPTS_REPO_ID`) holds the transcripts
    and the reads. Its workflow (`docs/transcripts-repo/transfer.yml`) checks out this repo's
    code, assumes the `doughboys-github-transcripts` role (only from its `main`), exports

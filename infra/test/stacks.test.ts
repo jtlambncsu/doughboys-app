@@ -391,7 +391,7 @@ describe('early scores from audio (ADR 0016)', () => {
       },
     });
     template.hasResourceProperties('AWS::Events::Rule', {
-      ScheduleExpression: 'cron(17,37,57 * * * ? *)',
+      ScheduleExpression: 'cron(2/5 * * * ? *)',
     });
   });
 

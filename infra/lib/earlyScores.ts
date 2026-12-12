@@ -218,12 +218,12 @@ export class EarlyScores extends Construct {
         resources: [task.taskRole.roleArn, task.obtainExecutionRole().roleArn],
       }),
     );
-    // Every 20 minutes, so queued episodes start soon after one another (the back catalogue's
-    // short early episodes take ~20 minutes each); new episodes arrive with the daily import
-    // (15:17 UTC) and start at 15:37.
+    // Every 5 minutes, so the next queued episode starts soon after one finishes (the back
+    // catalogue's short early episodes take ~20 minutes each); new episodes arrive with the
+    // daily import (15:17 UTC) and start at 15:22.
     new Rule(this, 'Hourly', {
       description: 'Transcribe Doughboys episodes for early scores, a few at a time',
-      schedule: Schedule.cron({ minute: '17,37,57' }),
+      schedule: Schedule.cron({ minute: '2/5' }),
       targets: [new LambdaFunction(startFn)],
     });
 

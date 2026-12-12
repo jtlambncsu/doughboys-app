@@ -78,7 +78,7 @@ const isFresh = (record: EarlyRecord, now: Date) =>
   now.getTime() - Date.parse(record.startedAt) < STALE_MS;
 
 /**
- * Runs every 20 minutes (ADR 0016, 0026). First it queues episodes that need early scores: new main-show
+ * Runs every 5 minutes (ADR 0016, 0026). First it queues episodes that need early scores: new main-show
  * episodes the wiki hasn't scored, released in the last few weeks, plus any test-run numbers.
  * Then it starts queued ones while fewer than `maxRunning` are transcribing: unscored episodes
  * first, so a test run never holds up a new episode. Each start first
@@ -318,8 +318,8 @@ export async function startTranscriptions(
 
   if (capped.length) {
     for (const slug of capped) skip(slug, 'monthly cap reached');
-    // Email once a day at most: only from the first run in the 16:00 UTC hour.
-    if (now.getUTCHours() === 16 && now.getUTCMinutes() < 20) {
+    // Email once a day at most: only from the first run in the 16:00 UTC hour (runs are 5 minutes apart).
+    if (now.getUTCHours() === 16 && now.getUTCMinutes() < 5) {
       await deps.alerts.send(
         'Doughboys App: early scores paused for the month',
         [

@@ -109,6 +109,10 @@ describe('startTranscriptions', () => {
     expect(deps.runner.jobs).toHaveLength(0);
     expect(deps.alerts.sent[0]!.subject).toMatch(/paused for the month/);
     expect((await deps.early.get('Episode 570 with Someone'))?.status).toBe('queued');
+
+    // The later runs that hour, 5 minutes apart, don't email again.
+    await startTranscriptions(deps, { capMinutes: 2400, now: new Date('2026-11-30T16:07:00Z') });
+    expect(deps.alerts.sent).toHaveLength(1);
   });
 
   it('notices a Spot task that never started: minutes back, retried now on regular capacity', async () => {

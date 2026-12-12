@@ -233,7 +233,7 @@ For repeat offenders, also disable the account in Cognito → Users (it can be r
 
 ### Early scores from audio (ADR 0016)
 
-New episodes are transcribed automatically (one at a time by default, checked every 20 minutes), and Claude reads
+New episodes are transcribed automatically (one at a time by default, checked every 5 minutes), and Claude reads
 the scores from the transcript. Each result is emailed to `ALERT_EMAIL`. Nothing shows on the
 site until you switch it on.
 
