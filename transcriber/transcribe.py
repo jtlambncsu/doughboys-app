@@ -24,11 +24,6 @@ from checks import check_download
 from pieces import SAMPLE_RATE, cut_points
 
 USER_AGENT = "doughboys-app-transcriber/0.1 (unofficial fan app; https://www.doughboysapp.com)"
-# Spelling hints: names and words the show uses, so Whisper writes them correctly.
-PROMPT = (
-    "Doughboys podcast with Nick Wiger and Mike Mitchell (Mitch), Amelia Marino and Emma Erdbrink. "
-    "Fork ratings: four forks, three forks and a tine, two tines. Little Pink Spoons."
-)
 
 
 def log(message):
@@ -62,7 +57,7 @@ def transcribe(model_path, audio_path):
             # Skip silence and music beds; beam 1 is much faster and plenty for finding scores.
             vad_filter=True,
             beam_size=1,
-            initial_prompt=PROMPT,
+            # No spelling-hint prompt: Whisper copied its phrases into long stretches (ADR 0031).
             # Each window starts fresh instead of from the last one's text, so one misheard
             # line can't repeat for minutes on end (ADR 0030).
             condition_on_previous_text=False,
