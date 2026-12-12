@@ -10,7 +10,7 @@ import { startTranscriptions } from './early/start.js';
 import { PodcastFeedSource } from './feed/feed.js';
 
 /**
- * Runs every 20 minutes (see infra): queues new, unscored episodes (and, with EARLY_BACKLOG,
+ * Runs every 5 minutes (see infra): queues new, unscored episodes (and, with EARLY_BACKLOG,
  * the back catalogue) and starts the next transcriptions while there's room. Invoke it by hand with {"numbers": ["561", "560"]} to queue a test
  * run on episodes the wiki already covers; they then go one at a time.
  */
