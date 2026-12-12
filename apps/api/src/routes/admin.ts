@@ -33,6 +33,7 @@ function toAdmin(record: EarlyRecord): AdminEarlyRecord {
     status: record.status,
     backlog: record.kind === 'backlog',
     attempts: record.attempts,
+    ...(record.rounds && { rounds: record.rounds }),
     startedAt: record.startedAt,
     audioMinutes: record.audioMinutes,
     ...(record.error && { error: record.error }),

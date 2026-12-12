@@ -15,6 +15,11 @@ const RECENT_DAYS = 21;
 /** A transcription still "running" after this long is assumed lost (e.g. a Spot interruption). */
 const STALE_MS = 6 * 60 * 60 * 1000;
 const MAX_ATTEMPTS = 3;
+/**
+ * Rounds of MAX_ATTEMPTS before an episode is left failed for good: after the first gives up,
+ * the next run tries once more on regular capacity, with the feed's current audio link.
+ */
+const MAX_ROUNDS = 2;
 /** Reading from a saved transcript, for when Claude's step failed or never finished. */
 const MAX_READS = 2;
 const READ_STALE_MS = 60 * 60 * 1000;
@@ -64,6 +69,8 @@ export interface StartResult {
   reread: string[];
   /** Transcriptions whose task stopped without a transcript; queued again. */
   lost: string[];
+  /** Given up on earlier; queued for one more round on regular capacity. */
+  retried: string[];
   skipped: { slug: string; reason: string }[];
 }
 
@@ -90,7 +97,14 @@ export async function startTranscriptions(
     now = new Date(),
   }: StartOptions,
 ): Promise<StartResult> {
-  const result: StartResult = { queued: [], started: [], reread: [], lost: [], skipped: [] };
+  const result: StartResult = {
+    queued: [],
+    started: [],
+    reread: [],
+    lost: [],
+    retried: [],
+    skipped: [],
+  };
   const skip = (slug: string, reason: string) => result.skipped.push({ slug, reason });
 
   // --- Queue what needs doing. ---
@@ -126,7 +140,12 @@ export async function startTranscriptions(
       startedAt: now.toISOString(),
       audioMinutes: Math.ceil((item.durationSeconds ?? DEFAULT_MINUTES * 60) / 60),
       audioUrl: item.audioUrl,
-      ...(!numbers && !isNew(episode) && { kind: 'backlog' as const }),
+      // A back-catalogue episode queued again (e.g. a failed one from the admin page) stays
+      // back catalogue, so it's still read outside Claude's API.
+      ...((existing?.kind === 'backlog' || (!numbers && !isNew(episode))) && {
+        kind: 'backlog' as const,
+      }),
+      ...(existing?.capacity && { capacity: existing.capacity }),
     };
     await deps.early.put(record);
     records.set(record.slug, record);
@@ -194,13 +213,40 @@ export async function startTranscriptions(
     records.set(record.slug, failed);
     gaveUp.push(record.slug);
   }
+  // --- Given up on in an earlier run? One more round, on regular capacity (no Spot
+  // interruptions) and with the feed's current audio link, in case the old one went stale.
+  const numberOf = new Map(episodes.map((e) => [e.slug, e.number ?? '']));
+  for (const record of [...records.values()]) {
+    if (record.status !== 'transcribe_failed' || gaveUp.includes(record.slug)) continue;
+    if ((record.rounds ?? 1) >= MAX_ROUNDS) continue;
+    const audioUrl = feed.get(numberOf.get(record.slug) ?? '')?.audioUrl ?? record.audioUrl;
+    if (!audioUrl) continue;
+    const { taskArn: _taskArn, claimedMonth: _claimedMonth, ...rest } = record;
+    const again: EarlyRecord = {
+      ...rest,
+      status: 'queued',
+      attempts: 0,
+      rounds: (record.rounds ?? 1) + 1,
+      capacity: 'regular',
+      audioUrl,
+      startedAt: now.toISOString(),
+    };
+    await deps.early.put(again);
+    records.set(record.slug, again);
+    result.retried.push(record.slug);
+  }
+
   if (gaveUp.length) {
+    const final = gaveUp.filter((slug) => (records.get(slug)?.rounds ?? 1) >= MAX_ROUNDS);
     await deps.alerts.send(
       'Doughboys App: early scores gave up on an episode',
       [
         `Transcription didn't finish after ${MAX_ATTEMPTS} attempts for:`,
-        ...gaveUp.map((slug) => `- ${slug}`),
+        ...gaveUp.map((slug) => `- ${slug}${final.includes(slug) ? ' (for good)' : ''}`),
         '',
+        ...(final.length < gaveUp.length
+          ? ['Those not marked "for good" get one more round on regular capacity next run.', '']
+          : []),
         'See the transcriber logs (docs/DEPLOYMENT.md, "Early scores"). After a fix, queue them',
         'again with a forced test run of their episode numbers.',
       ].join('\n'),

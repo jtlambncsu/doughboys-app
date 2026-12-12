@@ -30,6 +30,8 @@ export interface EarlyRecord {
   kind?: 'backlog';
   /** Transcription starts so far (a Spot task can be interrupted; we retry a few times). */
   attempts: number;
+  /** Rounds of attempts, when more than one: a failed episode gets one more round. */
+  rounds?: number;
   /** When it was queued, or when the latest transcription started (ISO). */
   startedAt: string;
   /** Length of the audio, counted against the monthly cap. */

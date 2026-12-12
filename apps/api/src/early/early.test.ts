@@ -220,6 +220,24 @@ describe('startTranscriptions', () => {
       'Doughboys App: early scores gave up on an episode',
     );
 
+    // The next run gives it one more round, on regular capacity.
+    const retry = await startTranscriptions(deps, { capMinutes: 2400, now: NOW });
+    expect(retry.retried).toEqual([lost.slug]);
+    expect(retry.started).toEqual([lost.slug]);
+    expect(await deps.early.get(lost.slug)).toMatchObject({
+      status: 'transcribing',
+      attempts: 1,
+      rounds: 2,
+      capacity: 'regular',
+    });
+
+    // After that round, it's failed for good.
+    await deps.early.put({ ...lost, attempts: 3, rounds: 2 });
+    expect((await startTranscriptions(deps, { capMinutes: 2400, now: NOW })).started).toEqual([]);
+    expect((await startTranscriptions(deps, { capMinutes: 2400, now: NOW })).retried).toEqual([]);
+    expect(await deps.early.get(lost.slug)).toMatchObject({ status: 'transcribe_failed' });
+    expect(deps.alerts.sent.at(-1)!.message).toContain('(for good)');
+
     // After a fix, a forced test run queues it again.
     const forced = await startTranscriptions(deps, {
       capMinutes: 2400,
@@ -536,6 +554,31 @@ describe('the back catalogue (ADR 0026)', () => {
     expect(await deps.early.get('Episode 100 with Someone')).toMatchObject({
       status: 'queued',
       kind: 'backlog',
+    });
+  });
+
+  it('stays back catalogue when a failed one is queued again by number', async () => {
+    const deps = catalogue();
+    await deps.early.put({
+      slug: 'Episode 100 with Someone',
+      status: 'transcribe_failed',
+      kind: 'backlog',
+      attempts: 3,
+      rounds: 2,
+      capacity: 'regular',
+      startedAt: '2026-11-29T00:00:00Z',
+      audioMinutes: 60,
+    });
+    const result = await startTranscriptions(deps, {
+      capMinutes: 6000,
+      numbers: ['100'],
+      force: true,
+      now: NOW,
+    });
+    expect(result.started).toEqual(['Episode 100 with Someone']);
+    expect(await deps.early.get('Episode 100 with Someone')).toMatchObject({
+      kind: 'backlog',
+      capacity: 'regular',
     });
   });
 

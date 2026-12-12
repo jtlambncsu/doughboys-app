@@ -245,7 +245,11 @@ FN=$(aws cloudformation describe-stacks --stack-name DoughboysApi --query "Stack
 aws lambda invoke --function-name "$FN" --cli-binary-format raw-in-base64-out --payload '{"numbers":["561","560","559","558","557","556","555","554","553","552","551","550"]}' /dev/stdout
 ```
 
-**If an episode failed** (you'll get an email): reading failures retry once on their own. To
+**If an episode failed** (you'll get an email): reading failures retry once on their own, and a
+transcription that gives up after 3 attempts gets one more round of 3 on regular capacity, with
+the feed's current audio link (the email marks the ones failed for good). A failed
+back-catalogue episode queued again stays back catalogue, so it's still read outside the API.
+The transcripts repo's workflow lists every failed episode and why: run it with `status`. To
 read saved transcripts again by hand, or to queue episodes again after a fix:
 
 ```bash
