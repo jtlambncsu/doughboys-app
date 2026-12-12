@@ -105,7 +105,7 @@ describe('importReads', () => {
     const result = await importReads(
       deps,
       [{ file: 'a.json', read: read('Episode 301 with Andrea Jin') }],
-      { now: NOW },
+      { now: NOW, pr: 7 },
     );
     expect(result).toEqual({ imported: ['Episode 301 with Andrea Jin'], skipped: [] });
     const stored = await deps.early.get('Episode 301 with Andrea Jin');
@@ -116,6 +116,7 @@ describe('importReads', () => {
       insights: { items: [{ item: 'Fries', verdict: 'loved' }] },
       readAt: NOW.toISOString(),
       readVia: 'import',
+      readsPr: 7,
       check: '1/1 found, 1 exact',
     });
     expect(stored?.taskArn).toBeUndefined();
@@ -141,6 +142,8 @@ describe('importReads', () => {
       { force: true },
     );
     expect(forced.imported).toEqual(['Episode 302 with Andrea Jin']);
+    // Without a pull request number, none is kept from an earlier import.
+    expect((await deps.early.get('Episode 302 with Andrea Jin'))?.readsPr).toBeUndefined();
   });
 });
 

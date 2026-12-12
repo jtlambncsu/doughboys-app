@@ -11,3 +11,4 @@ export * from './guests.js';
 export * from './themes.js';
 export * from './hosts.js';
 export * from './admin.js';
+export * from './readingSchedule.js';

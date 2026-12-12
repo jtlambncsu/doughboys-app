@@ -91,7 +91,7 @@ export interface ImportResult {
 export async function importReads(
   deps: { early: Pick<EarlyStore, 'get' | 'put'>; episodes: Pick<EpisodeStore, 'getEpisode'> },
   reads: { file: string; read: unknown }[],
-  { now = new Date(), force = false } = {},
+  { now = new Date(), force = false, pr }: { now?: Date; force?: boolean; pr?: number } = {},
 ): Promise<ImportResult> {
   const result: ImportResult = { imported: [], skipped: [] };
   for (const { file, read } of reads) {
@@ -113,7 +113,12 @@ export async function importReads(
     }
     const ratings = raw.map((r) => ({ ...r, person: r.person.trim() }));
     const comparison = episode.ratings.length ? compareScores(episode.ratings, ratings) : undefined;
-    const { error: _error, taskArn: _taskArn, ...kept } = existing ?? ({} as Partial<EarlyRecord>);
+    const {
+      error: _error,
+      taskArn: _taskArn,
+      readsPr: _readsPr,
+      ...kept
+    } = existing ?? ({} as Partial<EarlyRecord>);
     await deps.early.put({
       attempts: 1,
       startedAt: now.toISOString(),
@@ -125,6 +130,7 @@ export async function importReads(
       insights: { items, snackOrWack, scoreChanges },
       readAt: now.toISOString(),
       readVia: 'import',
+      ...(pr && { readsPr: pr }),
       ...(comparison && {
         check: `${comparison.found}/${comparison.total} found, ${comparison.exact} exact`,
       }),

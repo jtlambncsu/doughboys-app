@@ -30,6 +30,7 @@ on:
 
 permissions:
   contents: write # commit exported transcripts
+  pull-requests: read # find the pull request that brought the reads
   id-token: write # assume the AWS role
 
 jobs:
@@ -92,9 +93,14 @@ jobs:
         run: |
           if [ ! -f scripts/markExported.ts ]; then echo "The app can't mark them yet."; exit 0; fi
           npx tsx scripts/markExported.ts "$GITHUB_WORKSPACE/store/transcripts"
+      # READS_PR: the merged pull request, so the admin page (ADR 0027) can link the last batch.
       - name: Import the reads
         if: env.ACTION == 'import'
         working-directory: app/apps/api
         env:
           FORCE: ${{ inputs.force && '--force' || '' }}
-        run: npx tsx scripts/importReads.ts "$GITHUB_WORKSPACE/store/reads" $FORCE
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          READS_PR=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '.[0].number // empty' || true)
+          export READS_PR
+          npx tsx scripts/importReads.ts "$GITHUB_WORKSPACE/store/reads" $FORCE

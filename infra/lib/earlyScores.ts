@@ -249,6 +249,8 @@ export class EarlyScores extends Construct {
     if (props.transcriptsRepo) {
       const issuer = 'token.actions.githubusercontent.com';
       const { repo, ids } = props.transcriptsRepo;
+      // For the admin page's links to the repo's pull requests of reads (ADR 0027).
+      props.apiFn.addEnvironment('EARLY_TRANSCRIPTS_REPO', repo);
       const [owner, name] = repo.split('/');
       const subjects = [`repo:${repo}:ref:refs/heads/main`];
       if (ids) {

@@ -33,6 +33,8 @@ export interface AdminEarlyRecord {
   exportedAt?: string;
   /** Who read it, once read: Claude's API, or outside it and imported (ADR 0026). */
   readVia?: 'api' | 'import';
+  /** Read outside the API: the transcripts repo's pull request that brought the read. */
+  readsPr?: number;
 }
 
 export interface AdminEarly {
@@ -51,6 +53,8 @@ export interface AdminEarly {
    * transcripts are kept, exported to the private transcripts repo and read there (ADR 0026).
    */
   readBacklog: boolean;
+  /** The private transcripts repo ("owner/repo"), to link its pull requests; unset if none. */
+  transcriptsRepo?: string;
   records: AdminEarlyRecord[];
 }
 

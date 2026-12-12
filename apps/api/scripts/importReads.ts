@@ -3,7 +3,9 @@
  * episode's read (its slug plus ratings, items, snackOrWack and scoreChanges, the shape the
  * API's reads have). Run by the private transcripts repo's workflow when reads are merged:
  *
- *   EARLY_TABLE=… EPISODES_TABLE=… npx tsx scripts/importReads.ts <folder> [--force]
+ *   EARLY_TABLE=… EPISODES_TABLE=… [READS_PR=12] npx tsx scripts/importReads.ts <folder> [--force]
+ *
+ * READS_PR is the pull request that brought the reads, for the admin page (ADR 0027).
  *
  * Without the table variables it only checks the files (nothing is stored).
  */
@@ -36,9 +38,15 @@ if (!process.env.EARLY_TABLE) {
       episodes: storeFromEnv(),
     },
     reads,
-    { force: args.includes('--force') },
+    { force: args.includes('--force'), pr: pullRequest(process.env.READS_PR) },
   );
   console.log(`Imported ${result.imported.length} reads.`);
   for (const { file, reason } of result.skipped) console.log(`Skipped ${file}: ${reason}`);
   if (result.skipped.some((s) => s.reason.startsWith("doesn't fit"))) process.exitCode = 1;
+}
+
+/** A pull request number, or undefined when unset or not one. */
+function pullRequest(value: string | undefined) {
+  const number = Number(value);
+  return Number.isInteger(number) && number > 0 ? number : undefined;
 }
