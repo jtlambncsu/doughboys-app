@@ -159,6 +159,11 @@ export function episodesRouter(
     res.json(await catalog.hosts());
   });
 
+  // Rankings (ADR 0028).
+  router.get('/rankings', async (_req, res) => {
+    res.json(await catalog.rankings());
+  });
+
   // Tournaments (ADR 0017): the list without rounds, then one with everything.
   router.get('/tournaments', async (_req, res) => {
     res.json((await catalog.tournaments()).map(({ rounds: _rounds, ...summary }) => summary));

@@ -35,3 +35,4 @@ New decision? Copy [`0000-template.md`](0000-template.md) to the next number.
 | [0025](0025-nick-vs-mitch.md)                       | Nick vs. Mitch: the hosts' scores compared on read                       |
 | [0026](0026-back-catalogue-read-outside-the-api.md) | The back catalogue: transcribed on AWS, read outside Claude's API        |
 | [0027](0027-admin-page.md)                          | An admin page, for a Cognito group, to watch early scores and queue them |
+| [0028](0028-rankings.md)                            | Rankings by host and food type; harshest and kindest scorers             |

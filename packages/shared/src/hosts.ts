@@ -66,7 +66,7 @@ const mean = (values: number[]) =>
  * Each host's score for one episode: the mean of their rows out of 5 (theme months can score
  * on another scale; joke scores above 5 are left out), with the unit.
  */
-function hostScores(ratings: Rating[]) {
+export function hostScores(ratings: Rating[]) {
   const scores: Partial<Record<Host, { values: number[]; unit: string }>> = {};
   for (const row of ratings) {
     const host = hostOf(row.person);

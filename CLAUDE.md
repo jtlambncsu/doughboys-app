@@ -61,6 +61,8 @@ conventions; when in doubt, do what Puzzle Log does.
   grouped by title prefix on read, with their joke units.
 - Nick vs. Mitch (ADR 0025): `compareHosts` in `packages/shared/src/hosts.ts`; host names are
   matched by surname, shared scores skipped.
+- Rankings (ADR 0028): `buildRankings` in `packages/shared/src/rankings.ts`; food types from the
+  hand-kept `CUISINES` map (`cuisines.ts`), sorted from `scripts/exportCatalogue.ts`'s list.
 - Ideas for later are in `docs/ROADMAP.md`.
 - Shared: Zod schemas and pure logic in `packages/shared` (consumed as TypeScript source).
 - Infra: AWS CDK in `infra/`, deployed by GitHub Actions on pushes to `main` using OIDC.

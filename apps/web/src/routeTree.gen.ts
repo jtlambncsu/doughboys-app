@@ -14,6 +14,8 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as MeRouteImport } from './routes/me'
 import { Route as NickVsMitchRouteImport } from './routes/nick-vs-mitch'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as RankingsRouteImport } from './routes/rankings'
+import { Route as StatsRouteImport } from './routes/stats'
 import { Route as ChainsSlugRouteImport } from './routes/chains/$slug'
 import { Route as DraftsIndexRouteImport } from './routes/drafts/index'
 import { Route as DraftsIdRouteImport } from './routes/drafts/$id'
@@ -49,6 +51,16 @@ const NickVsMitchRoute = NickVsMitchRouteImport.update({
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RankingsRoute = RankingsRouteImport.update({
+  id: '/rankings',
+  path: '/rankings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StatsRoute = StatsRouteImport.update({
+  id: '/stats',
+  path: '/stats',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ChainsSlugRoute = ChainsSlugRouteImport.update({
@@ -113,6 +125,8 @@ export interface FileRoutesByFullPath {
   '/me': typeof MeRoute
   '/nick-vs-mitch': typeof NickVsMitchRoute
   '/privacy': typeof PrivacyRoute
+  '/rankings': typeof RankingsRoute
+  '/stats': typeof StatsRoute
   '/chains/$slug': typeof ChainsSlugRoute
   '/drafts/$id': typeof DraftsIdRoute
   '/episodes/$slug': typeof EpisodesSlugRoute
@@ -131,6 +145,8 @@ export interface FileRoutesByTo {
   '/me': typeof MeRoute
   '/nick-vs-mitch': typeof NickVsMitchRoute
   '/privacy': typeof PrivacyRoute
+  '/rankings': typeof RankingsRoute
+  '/stats': typeof StatsRoute
   '/chains/$slug': typeof ChainsSlugRoute
   '/drafts/$id': typeof DraftsIdRoute
   '/episodes/$slug': typeof EpisodesSlugRoute
@@ -150,6 +166,8 @@ export interface FileRoutesById {
   '/me': typeof MeRoute
   '/nick-vs-mitch': typeof NickVsMitchRoute
   '/privacy': typeof PrivacyRoute
+  '/rankings': typeof RankingsRoute
+  '/stats': typeof StatsRoute
   '/chains/$slug': typeof ChainsSlugRoute
   '/drafts/$id': typeof DraftsIdRoute
   '/episodes/$slug': typeof EpisodesSlugRoute
@@ -170,6 +188,8 @@ export interface FileRouteTypes {
     | '/me'
     | '/nick-vs-mitch'
     | '/privacy'
+    | '/rankings'
+    | '/stats'
     | '/chains/$slug'
     | '/drafts/$id'
     | '/episodes/$slug'
@@ -188,6 +208,8 @@ export interface FileRouteTypes {
     | '/me'
     | '/nick-vs-mitch'
     | '/privacy'
+    | '/rankings'
+    | '/stats'
     | '/chains/$slug'
     | '/drafts/$id'
     | '/episodes/$slug'
@@ -206,6 +228,8 @@ export interface FileRouteTypes {
     | '/me'
     | '/nick-vs-mitch'
     | '/privacy'
+    | '/rankings'
+    | '/stats'
     | '/chains/$slug'
     | '/drafts/$id'
     | '/episodes/$slug'
@@ -225,6 +249,8 @@ export interface RootRouteChildren {
   MeRoute: typeof MeRoute
   NickVsMitchRoute: typeof NickVsMitchRoute
   PrivacyRoute: typeof PrivacyRoute
+  RankingsRoute: typeof RankingsRoute
+  StatsRoute: typeof StatsRoute
   ChainsSlugRoute: typeof ChainsSlugRoute
   DraftsIdRoute: typeof DraftsIdRoute
   EpisodesSlugRoute: typeof EpisodesSlugRoute
@@ -273,6 +299,20 @@ declare module '@tanstack/react-router' {
       path: '/privacy'
       fullPath: '/privacy'
       preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rankings': {
+      id: '/rankings'
+      path: '/rankings'
+      fullPath: '/rankings'
+      preLoaderRoute: typeof RankingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/stats': {
+      id: '/stats'
+      path: '/stats'
+      fullPath: '/stats'
+      preLoaderRoute: typeof StatsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/chains/$slug': {
@@ -361,6 +401,8 @@ const rootRouteChildren: RootRouteChildren = {
   MeRoute: MeRoute,
   NickVsMitchRoute: NickVsMitchRoute,
   PrivacyRoute: PrivacyRoute,
+  RankingsRoute: RankingsRoute,
+  StatsRoute: StatsRoute,
   ChainsSlugRoute: ChainsSlugRoute,
   DraftsIdRoute: DraftsIdRoute,
   EpisodesSlugRoute: EpisodesSlugRoute,
