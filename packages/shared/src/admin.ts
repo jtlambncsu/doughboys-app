@@ -20,6 +20,8 @@ export interface AdminEarlyRecord {
   /** Part of the back catalogue, rather than a new episode or one queued by hand. */
   backlog: boolean;
   attempts: number;
+  /** Rounds of attempts, when more than one (a failed transcription gets a second round). */
+  rounds?: number;
   /** When it was queued, or when its latest transcription started (ISO). */
   startedAt: string;
   audioMinutes: number;

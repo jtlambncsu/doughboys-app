@@ -19,9 +19,9 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: 'export (transcripts from S3) or import (reads/)'
+        description: 'export (transcripts from S3), import (reads/) or status (list failed episodes)'
         type: choice
-        options: [export, import]
+        options: [export, import, status]
         default: export
       force:
         description: 'Import: replace episodes already read through the API too'
@@ -104,3 +104,21 @@ jobs:
           READS_PR=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '.[0].number // empty' || true)
           export READS_PR
           npx tsx scripts/importReads.ts "$GITHUB_WORKSPACE/store/reads" $FORCE
+      # Status only: counts by stage, then each failed episode and why. Status and errors only,
+      # never a transcript or a read; the log stays in this private repo.
+      - name: List failed episodes
+        if: env.ACTION == 'status'
+        run: |
+          aws dynamodb scan --table-name "$EARLY_TABLE" \
+            --projection-expression 'slug, #s' --expression-attribute-names '{"#s":"status"}' \
+            --output json |
+            jq -r '[.Items[] | select(.slug.S | startswith("usage#") | not) | .status.S]
+              | group_by(.) | map("\(.[0]): \(length)") | .[]'
+          echo "--- Failed (slug, status, kind, attempts, rounds, error) ---"
+          aws dynamodb scan --table-name "$EARLY_TABLE" \
+            --filter-expression '#s IN (:t, :r)' \
+            --expression-attribute-names '{"#s":"status","#k":"kind","#e":"error","#n":"rounds"}' \
+            --expression-attribute-values '{":t":{"S":"transcribe_failed"},":r":{"S":"read_failed"}}' \
+            --projection-expression 'slug, #s, #k, attempts, #n, #e' --output json |
+            jq -r '.Items[] | [.slug.S, .status.S, (.kind.S // "new"), (.attempts.N // ""),
+              (.rounds.N // "1"), (.error.S // "")] | @tsv'

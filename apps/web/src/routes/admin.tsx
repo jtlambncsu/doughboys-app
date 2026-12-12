@@ -54,7 +54,15 @@ function detail({ stage, record }: PipelineRow) {
         .filter(Boolean)
         .join(' · ');
     case 'failed':
-      return record.error ?? `Stopped after ${record.attempts} attempts`;
+      return [
+        record.error ?? `Stopped after ${record.attempts} attempts`,
+        record.status === 'transcribe_failed' &&
+          ((record.rounds ?? 1) < 2
+            ? 'tries one more round on its own'
+            : 'gave up after two rounds'),
+      ]
+        .filter(Boolean)
+        .join(' · ');
     case 'transcribing':
       return `Attempt ${record.attempts}, started ${day(record.startedAt)}`;
     case 'transcribed':
@@ -167,7 +175,8 @@ function AdminPage() {
             <p className="text-muted-foreground text-xs">
               The back catalogue stops at {hours(data.backlogCapMinutes)} hours, keeping the rest
               for new episodes. Episodes you queue here go ahead of the back catalogue, may use the
-              whole cap and are read through Claude’s API. It resets on the 1st (UTC).
+              whole cap and are read through Claude’s API, except failed back-catalogue ones, which
+              stay back catalogue. It resets on the 1st (UTC).
             </p>
           </section>
 

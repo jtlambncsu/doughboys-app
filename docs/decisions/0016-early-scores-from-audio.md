@@ -65,7 +65,9 @@ covers emails a scorecard per episode (people found, exact matches).
   near-empty transcript is never sent to Claude, and the hourly starter checks each task with
   `ecs:DescribeTasks`. A task that stopped without a transcript is retried at once (on regular
   Fargate if Spot was the problem), and if its container never started, its minutes go back
-  to the monthly cap.
+  to the monthly cap. An episode that gives up after 3 attempts gets one more round of 3 on the
+  next run, on regular capacity and with the feed's current audio link (`rounds`), before it's
+  left failed for good.
 
 ## Explaining it in an interview
 
