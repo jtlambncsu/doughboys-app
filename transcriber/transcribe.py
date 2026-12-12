@@ -63,6 +63,9 @@ def transcribe(model_path, audio_path):
             vad_filter=True,
             beam_size=1,
             initial_prompt=PROMPT,
+            # Each window starts fresh instead of from the last one's text, so one misheard
+            # line can't repeat for minutes on end (ADR 0030).
+            condition_on_previous_text=False,
         )
         for segment in segments:
             rows.append(

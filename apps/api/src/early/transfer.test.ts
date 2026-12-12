@@ -6,6 +6,7 @@ import {
   exportTranscripts,
   importReads,
   markExported,
+  retranscribe,
   type ExportedTranscript,
 } from './transfer.js';
 import type { EarlyRecord, Transcript } from './types.js';
@@ -178,5 +179,74 @@ describe('markExported', () => {
     expect((await early.get('a'))?.exportedAt).toBe(NOW.toISOString());
     expect((await early.get('b'))?.exportedAt).toBe('2026-12-10T00:00:00Z');
     expect((await early.get('c'))?.exportedAt).toBeUndefined();
+  });
+});
+
+describe('retranscribe', () => {
+  const feed = {
+    episodes: async () => [
+      {
+        number: '300',
+        title: 'Episode 300',
+        releaseDate: '2022-01-01',
+        audioUrl: 'https://feed/300.mp3',
+        durationSeconds: 5400,
+      },
+      {
+        number: '302',
+        title: 'Episode 302',
+        releaseDate: '2022-01-15',
+        audioUrl: 'https://feed/302.mp3',
+      },
+    ],
+  };
+
+  it('queues kept episodes again with the feed’s audio and no read', async () => {
+    const { episodes, early } = await setup();
+    await early.put({
+      ...record('Episode 302 with Andrea Jin', 'done'),
+      readVia: 'import',
+      exportedAt: '2026-12-10T00:00:00Z',
+      ratings: [{ person: 'Nick Wiger', forks: 4, unit: 'forks', raw: '4' } as never],
+    });
+    const result = await retranscribe(
+      { early, episodes, feed },
+      ['Episode 300 with Andrea Jin', 'Episode 302 with Andrea Jin'],
+      NOW,
+    );
+    expect(result).toEqual({
+      queued: ['Episode 300 with Andrea Jin', 'Episode 302 with Andrea Jin'],
+      skipped: [],
+    });
+    expect(await early.get('Episode 300 with Andrea Jin')).toEqual({
+      slug: 'Episode 300 with Andrea Jin',
+      status: 'queued',
+      kind: 'backlog',
+      attempts: 0,
+      startedAt: NOW.toISOString(),
+      audioMinutes: 90,
+      audioUrl: 'https://feed/300.mp3',
+    });
+    const again = await early.get('Episode 302 with Andrea Jin');
+    expect(again).toMatchObject({ status: 'queued', audioMinutes: 100 });
+    expect(again?.ratings).toBeUndefined();
+    expect(again?.exportedAt).toBeUndefined();
+  });
+
+  it('leaves busy episodes, API reads and unknown slugs alone', async () => {
+    const { episodes, early } = await setup();
+    await early.put(record('Episode 300 with Andrea Jin', 'transcribing'));
+    await early.put({ ...record('Episode 301 with Andrea Jin', 'done'), kind: undefined });
+    const result = await retranscribe(
+      { early, episodes, feed },
+      ['Episode 300 with Andrea Jin', 'Episode 301 with Andrea Jin', 'Nope'],
+      NOW,
+    );
+    expect(result.queued).toEqual([]);
+    expect(result.skipped.map((s) => s.reason)).toEqual([
+      'already transcribing',
+      'read through the API, not the back catalogue',
+      'no record',
+    ]);
   });
 });

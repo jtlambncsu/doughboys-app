@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { audioInsightsSchema, bitSchema, chainSlug } from '@doughboys-app/shared';
+import type { FeedSource } from '../feed/feed.js';
 import type { EpisodeStore } from '../stores/types.js';
 import { readingSchema } from './claude.js';
 import { compareScores } from './compare.js';
@@ -167,4 +168,65 @@ export async function markExported(
     marked.push(slug);
   }
   return marked;
+}
+
+/** Statuses that mean the episode is mid-way through transcribing or reading. */
+const BUSY = new Set(['queued', 'transcribing', 'reading']);
+
+/**
+ * Queues kept back-catalogue episodes to be transcribed again, e.g. when Whisper repeated
+ * itself and lost part of the show. Each goes back to `queued` as back catalogue with the
+ * feed's current audio link and no read, so the starter picks it up within 5 minutes and the
+ * new transcript is kept for the repo again. Episodes read through the API are left alone.
+ */
+export async function retranscribe(
+  deps: {
+    early: Pick<EarlyStore, 'get' | 'put'>;
+    episodes: Pick<EpisodeStore, 'getEpisode'>;
+    feed: FeedSource;
+  },
+  slugs: string[],
+  now = new Date(),
+) {
+  const result = { queued: [] as string[], skipped: [] as { slug: string; reason: string }[] };
+  const feed = new Map((await deps.feed.episodes()).map((item) => [item.number, item]));
+  for (const slug of slugs) {
+    const [record, episode] = await Promise.all([
+      deps.early.get(slug),
+      deps.episodes.getEpisode(slug),
+    ]);
+    const skip = (reason: string) => result.skipped.push({ slug, reason });
+    if (!record || !episode) {
+      skip(record ? 'no episode' : 'no record');
+      continue;
+    }
+    if (BUSY.has(record.status)) {
+      skip(`already ${record.status}`);
+      continue;
+    }
+    if (record.kind !== 'backlog' && record.readVia !== 'import') {
+      skip('read through the API, not the back catalogue');
+      continue;
+    }
+    const item = feed.get(episode.number ?? '');
+    const audioUrl = item?.audioUrl ?? record.audioUrl;
+    if (!audioUrl) {
+      skip('no audio in the feed');
+      continue;
+    }
+    await deps.early.put({
+      slug,
+      status: 'queued',
+      kind: 'backlog',
+      attempts: 0,
+      startedAt: now.toISOString(),
+      audioMinutes: item?.durationSeconds
+        ? Math.ceil(item.durationSeconds / 60)
+        : record.audioMinutes,
+      audioUrl,
+      ...(record.capacity && { capacity: record.capacity }),
+    });
+    result.queued.push(slug);
+  }
+  return result;
 }
