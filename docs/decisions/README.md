@@ -37,3 +37,4 @@ New decision? Copy [`0000-template.md`](0000-template.md) to the next number.
 | [0027](0027-admin-page.md)                          | An admin page, for a Cognito group, to watch early scores and queue them |
 | [0028](0028-rankings.md)                            | Rankings by host and food type; harshest and kindest scorers             |
 | [0029](0029-menu-hall-of-fame-and-eras.md)          | Menu hall of fame and era changes; kinds and bits in outside reads       |
+| [0030](0030-transcribe-again.md)                    | Transcribing back-catalogue episodes again, and stopping Whisper's loops |
