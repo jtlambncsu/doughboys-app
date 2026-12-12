@@ -508,7 +508,7 @@ describe('theme months (ADR 0024) and Nick vs. Mitch (ADR 0025)', () => {
   it('ranks chains by host and food type', async () => {
     const res = await request(themeApp).get('/api/rankings').expect(200);
     expect(res.body.hosts.nick.top[0]).toMatchObject({ slug: 'taco-bell', average: 5 });
-    expect(res.body.foodTypes[0]).toMatchObject({ id: 'unsorted', chains: 1, average: 3.5 });
+    expect(res.body.foodTypes[0]).toMatchObject({ id: 'mexican', chains: 1, average: 3.5 });
     expect(res.body.scorers).toEqual({ harshest: [], kindest: [] });
   });
 });

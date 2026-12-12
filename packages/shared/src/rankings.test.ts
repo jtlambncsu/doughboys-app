@@ -56,12 +56,22 @@ describe('buildRankings', () => {
   });
 
   it('groups chains by food type, with categories for anything not a restaurant', () => {
-    const { foodTypes } = buildRankings(episodes, ratings, info);
-    expect(foodTypes.map((t) => t.id)).toEqual(['grocery', 'unsorted']);
+    const withMystery = [...episodes, ep('mystery', 'Mystery Diner', 3)];
+    const withMysteryRatings = new Map(ratings).set('mystery', [
+      row('Nick Wiger', 3),
+      row('Mike Mitchell', 3),
+    ]);
+    const { foodTypes } = buildRankings(withMystery, withMysteryRatings, info);
+    expect(foodTypes.map((t) => t.id).sort()).toEqual(
+      ['dessert', 'grocery', 'italian', 'mexican', 'unsorted'].sort(),
+    );
+    const mexican = foodTypes.find((t) => t.id === 'mexican')!;
+    expect(mexican).toMatchObject({ chains: 1, ratedVisits: 2 });
+    expect(mexican.best).toMatchObject({ slug: 'taco-bell', visits: 2 });
+    // Chains missing from CUISINES fall into "Not sorted yet". The 50-fork joke chain has no
+    // usable score, so it isn't counted.
     const unsorted = foodTypes.find((t) => t.id === 'unsorted')!;
-    // The 50-fork joke visit is left out of the averages.
-    expect(unsorted).toMatchObject({ unsorted: true, chains: 3, ratedVisits: 4 });
-    expect(unsorted.best).toMatchObject({ slug: 'taco-bell', visits: 2 });
+    expect(unsorted).toMatchObject({ unsorted: true, chains: 1, ratedVisits: 1 });
   });
 
   it('finds the harshest and kindest scorers against the rest of the table', () => {

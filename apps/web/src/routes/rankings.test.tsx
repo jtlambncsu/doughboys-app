@@ -59,7 +59,7 @@ describe('rankings', () => {
     ).toHaveTextContent('Olive Garden');
 
     const types = screen.getByRole('table');
-    expect(types).toHaveTextContent('Not sorted yet');
+    expect(types).toHaveTextContent('Mexican and Tex-Mex');
     expect(types).toHaveTextContent('Best: Taco Bell (4.25)');
   });
 });
