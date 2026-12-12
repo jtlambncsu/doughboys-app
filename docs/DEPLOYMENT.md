@@ -111,7 +111,7 @@ Then sign out and in again, so your token carries the group. **Admin** appears o
 page. If you signed up with both email and Google or Apple, `list-users` shows each sign-in;
 add the one you use (or all of them).
 
-The **Reading schedule** panel links the last batch of reads to its pull request in the
+The **Back catalogue** panel links the last batch of reads to its pull request in the
 transcripts repo. That needs the repo's copy of `docs/transcripts-repo/transfer.yml` to have the
 `READS_PR` lookup in its import step (and `pull-requests: read`); reads imported before then show
 without a link.

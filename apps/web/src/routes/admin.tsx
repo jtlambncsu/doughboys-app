@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
+import { SearchIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { MAX_ADMIN_QUEUE } from '@doughboys-app/shared';
 import { adminEarlyQueryOptions, episodesQueryOptions, useQueueEarly } from '@/api/queries';
@@ -11,7 +12,6 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { BacklogSummary } from '@/features/admin/BacklogSummary';
-import { ReadingSchedule } from '@/features/admin/ReadingSchedule';
 import { Meter } from '@/features/admin/Meter';
 import {
   canQueue,
@@ -185,16 +185,10 @@ function AdminPage() {
             maxRunning={data.maxRunning}
             backlog={data.backlog}
             readBacklog={data.readBacklog}
+            usedMinutes={data.usedMinutes}
+            backlogCapMinutes={data.backlogCapMinutes}
+            transcriptsRepo={data.transcriptsRepo}
           />
-
-          {data.backlog && !data.readBacklog && (
-            <ReadingSchedule
-              rows={rows}
-              usedMinutes={data.usedMinutes}
-              backlogCapMinutes={data.backlogCapMinutes}
-              transcriptsRepo={data.transcriptsRepo}
-            />
-          )}
 
           <div className="space-y-3">
             <ToggleGroup
@@ -213,13 +207,20 @@ function AdminPage() {
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
-            <Input
-              type="search"
-              aria-label="Search episodes"
-              placeholder="Search by title, number or restaurant"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
+            <div className="relative">
+              <SearchIcon
+                aria-hidden
+                className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
+              />
+              <Input
+                type="search"
+                aria-label="Search episodes"
+                placeholder="Search by title, number or restaurant"
+                className="pl-9"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            </div>
           </div>
 
           <ul aria-label="Episodes" className="divide-y rounded-xl border">
