@@ -12,3 +12,5 @@ export * from './themes.js';
 export * from './hosts.js';
 export * from './admin.js';
 export * from './readingSchedule.js';
+export * from './cuisines.js';
+export * from './rankings.js';

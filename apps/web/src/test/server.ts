@@ -7,6 +7,7 @@ import {
   indexGuests,
   buildThemes,
   compareHosts,
+  buildRankings,
   themeSummary,
   chainRow,
   countPlates,
@@ -121,6 +122,7 @@ export const handlers = [
       : HttpResponse.json({ error: 'Theme not found' }, { status: 404 });
   }),
   http.get('/api/hosts', () => HttpResponse.json(compareHosts(db.summaries(), db.ratings()))),
+  http.get('/api/rankings', () => HttpResponse.json(buildRankings(db.summaries(), db.ratings()))),
   http.get('/api/guests', () =>
     HttpResponse.json(
       [...indexGuests(db.summaries()).values()]

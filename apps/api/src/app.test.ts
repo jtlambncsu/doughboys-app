@@ -453,7 +453,9 @@ describe('theme months (ADR 0024) and Nick vs. Mitch (ADR 0025)', () => {
       }),
       episode({
         slug: 'Taco Bell with Jack Allison',
+        restaurant: 'Taco Bell',
         releaseDate: '2015-05-14',
+        averageForks: 3.5,
         ratings: [r('Nick Wiger', 5), r('Mike Mitchell', 2)],
       }),
     ]),
@@ -483,5 +485,12 @@ describe('theme months (ADR 0024) and Nick vs. Mitch (ADR 0025)', () => {
     const res = await request(themeApp).get('/api/hosts').expect(200);
     expect(res.body).toMatchObject({ together: 2, nickHigher: 1, mitchHigher: 1, same: 0 });
     expect(res.body.nickLikedMore[0].episode.slug).toBe('Taco Bell with Jack Allison');
+  });
+
+  it('ranks chains by host and food type', async () => {
+    const res = await request(themeApp).get('/api/rankings').expect(200);
+    expect(res.body.hosts.nick.top[0]).toMatchObject({ slug: 'taco-bell', average: 5 });
+    expect(res.body.foodTypes[0]).toMatchObject({ id: 'unsorted', chains: 1, average: 3.5 });
+    expect(res.body.scorers).toEqual({ harshest: [], kindest: [] });
   });
 });

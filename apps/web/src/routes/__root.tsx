@@ -84,8 +84,8 @@ function Shell({ children }: { children: React.ReactNode }) {
             <Link to="/drafts" className={navLink}>
               Drafts
             </Link>
-            <Link to="/nick-vs-mitch" className={navLink}>
-              Nick vs. Mitch
+            <Link to="/stats" className={navLink}>
+              Stats
             </Link>
             <AccountLink />
           </nav>

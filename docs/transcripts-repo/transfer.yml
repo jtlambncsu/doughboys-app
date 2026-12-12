@@ -19,9 +19,9 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: 'export (transcripts from S3), import (reads/) or status (list failed episodes)'
+        description: 'export (transcripts from S3), import (reads/), status (list failed episodes) or catalogue (episode list, for food types)'
         type: choice
-        options: [export, import, status]
+        options: [export, import, status, catalogue]
         default: export
       force:
         description: 'Import: replace episodes already read through the API too'
@@ -104,6 +104,25 @@ jobs:
           READS_PR=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '.[0].number // empty' || true)
           export READS_PR
           npx tsx scripts/importReads.ts "$GITHUB_WORKSPACE/store/reads" $FORCE
+      # Catalogue only: every episode's summary and wiki scores, for sorting chains by food type
+      # (ADR 0028). Skipped until the app has the script.
+      - name: Export the episode list
+        if: env.ACTION == 'catalogue'
+        working-directory: app/apps/api
+        run: |
+          if [ ! -f scripts/exportCatalogue.ts ]; then echo "The app can't export it yet."; exit 0; fi
+          npx tsx scripts/exportCatalogue.ts "$GITHUB_WORKSPACE/store/catalogue/episodes.json"
+      - name: Commit the episode list
+        if: env.ACTION == 'catalogue'
+        working-directory: store
+        run: |
+          [ -d catalogue ] || exit 0
+          git add -A catalogue
+          if git diff --cached --quiet; then echo "No change."; exit 0; fi
+          git -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -q -m "Episode list for food types"
+          git push origin HEAD:main
       # Status only: counts by stage, then each failed episode and why. Status and errors only,
       # never a transcript or a read; the log stays in this private repo.
       - name: List failed episodes

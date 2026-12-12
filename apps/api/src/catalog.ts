@@ -6,6 +6,8 @@ import {
   indexGuests,
   buildThemes,
   compareHosts,
+  buildRankings,
+  type Rankings,
   type Theme,
   type HostComparison,
   type Guest,
@@ -138,8 +140,16 @@ export function createCatalog(
     cacheMs,
   );
 
+  // Rankings (ADR 0028): by host, by food type, and the harshest and kindest scorers.
+  const rankings = cached(
+    async (): Promise<Rankings> =>
+      buildRankings(await episodes(), await ratings(), await chainInfo()),
+    cacheMs,
+  );
+
   return {
     episodes,
+    rankings,
     guests,
     ratings,
     themes,
