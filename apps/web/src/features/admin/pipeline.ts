@@ -102,3 +102,90 @@ export function catalogueProgress(rows: PipelineRow[]): CatalogueProgress {
   }
   return progress;
 }
+
+const DAY = 86_400_000;
+
+/** How fast the back catalogue is moving, for the reading schedule (ADR 0027). */
+export interface BacklogPace {
+  /** Back-catalogue episodes transcribed per day, from the last 24 hours (or since it began). */
+  transcribedPerDay?: number;
+  /** Episodes read in the last 24 hours, through the API or outside it. */
+  readLastDay: number;
+  /** The latest batch of reads imported from the transcripts repo. */
+  lastBatch?: { at: string; episodes: number; pr?: number };
+  /** When transcripts last reached the transcripts repo. */
+  lastExport?: string;
+  /** Episodes still to transcribe: not started, queued or transcribing. */
+  toTranscribe: number;
+  /** Transcribed, waiting to reach the repo or to be read there. */
+  waiting: number;
+  /** When transcribing should finish at the current rate, roughly. */
+  finish?: Date;
+  /** Episodes the month's back-catalogue cap still allows, at the average length so far. */
+  capLeft?: number;
+}
+
+/**
+ * A rough pace. Transcriptions are timed by `startedAt` (when the latest one began), which is
+ * near enough for a daily rate; the finish date ignores the monthly cap, shown separately.
+ */
+export function backlogPace(
+  rows: PipelineRow[],
+  now: Date,
+  { usedMinutes, backlogCapMinutes }: { usedMinutes: number; backlogCapMinutes: number },
+): BacklogPace {
+  const progress = catalogueProgress(rows);
+  const records = rows.flatMap(({ record }) => (record ? [record] : []));
+  const backlog = records.filter((record) => record.backlog);
+  const since = now.getTime() - DAY;
+
+  let transcribedPerDay: number | undefined;
+  if (backlog.length) {
+    const first = Math.min(...backlog.map((record) => Date.parse(record.startedAt)));
+    const window = Math.max(now.getTime() - Math.max(first, since), DAY / 24);
+    const finished = rows.filter(
+      ({ stage, record }) =>
+        record?.backlog &&
+        (stage === 'transcribed' || stage === 'reading' || stage === 'done') &&
+        Date.parse(record.startedAt) >= now.getTime() - window,
+    ).length;
+    transcribedPerDay = (finished * DAY) / window;
+  }
+
+  const imported = records
+    .filter((record) => record.readVia === 'import' && record.readAt)
+    .sort((a, b) => b.readAt!.localeCompare(a.readAt!));
+  const latest = imported[0];
+  // One import stores its reads within moments of each other.
+  const batch = latest
+    ? imported.filter((record) => Date.parse(latest.readAt!) - Date.parse(record.readAt!) < 600_000)
+    : [];
+
+  const exports = records.flatMap((record) => (record.exportedAt ? [record.exportedAt] : []));
+  const lengths = records.map((record) => record.audioMinutes).filter((minutes) => minutes > 0);
+  const average = lengths.length ? lengths.reduce((a, b) => a + b, 0) / lengths.length : 0;
+  const toTranscribe = progress.notStarted + progress.queued + progress.transcribing;
+
+  return {
+    transcribedPerDay,
+    readLastDay: records.filter((record) => record.readAt && Date.parse(record.readAt) >= since)
+      .length,
+    ...(latest && {
+      lastBatch: {
+        at: latest.readAt!,
+        episodes: batch.length,
+        ...(latest.readsPr && { pr: latest.readsPr }),
+      },
+    }),
+    ...(exports.length && { lastExport: exports.sort().at(-1) }),
+    toTranscribe,
+    waiting: progress.toExport + progress.toRead,
+    ...(transcribedPerDay &&
+      toTranscribe && {
+        finish: new Date(now.getTime() + (toTranscribe / transcribedPerDay) * DAY),
+      }),
+    ...(average && {
+      capLeft: Math.floor(Math.max(0, backlogCapMinutes - usedMinutes) / average),
+    }),
+  };
+}

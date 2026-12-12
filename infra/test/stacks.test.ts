@@ -484,6 +484,9 @@ describe('early scores from audio (ADR 0016)', () => {
       expect(variables(backlog)).toContain('"EARLY_BACKLOG":"true"');
       expect(variables(backlog)).toContain('"EARLY_MAX_RUNNING":"3"');
       expect(variables(backlog)).toContain('"EARLY_READ_BACKLOG":"false"');
+      // The admin page links the repo's pull requests of reads (ADR 0027).
+      expect(variables(template)).not.toContain('EARLY_TRANSCRIPTS_REPO');
+      expect(variables(backlog)).toContain('"EARLY_TRANSCRIPTS_REPO":"owner/transcripts"');
     });
 
     it('lets only main of the private transcripts repo export transcripts and import reads', () => {

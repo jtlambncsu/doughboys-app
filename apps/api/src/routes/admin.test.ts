@@ -64,6 +64,7 @@ beforeEach(() => {
     maxRunning: 1,
     backlog: true,
     readBacklog: false,
+    transcriptsRepo: 'owner/transcripts',
   });
 });
 
@@ -102,6 +103,7 @@ describe('the admin API (ADR 0027)', () => {
         kind: 'backlog',
         readAt: '2026-12-12T01:00:00Z',
         readVia: 'import',
+        readsPr: 4,
         ratings: [{ person: 'Nick Wiger', forks: 4, unit: 'forks', ordered: [], at: '1:00:00' }],
         insights: { items: [], snackOrWack: [], scoreChanges: [] },
       }),
@@ -118,11 +120,12 @@ describe('the admin API (ADR 0027)', () => {
       maxRunning: 1,
       backlog: true,
       readBacklog: false,
+      transcriptsRepo: 'owner/transcripts',
     });
     const bySlug = Object.fromEntries((body.records as { slug: string }[]).map((r) => [r.slug, r]));
     expect(bySlug['Episode 1']).toMatchObject({ status: 'transcribing', backlog: true });
     expect(bySlug['Episode 2']).toMatchObject({ exportedAt: '2026-12-11T22:47:00Z' });
-    expect(bySlug['Episode 3']).toMatchObject({ scores: 1, readVia: 'import' });
+    expect(bySlug['Episode 3']).toMatchObject({ scores: 1, readVia: 'import', readsPr: 4 });
     expect(bySlug['Episode 4']).toMatchObject({ readVia: 'api', backlog: false });
     expect(JSON.stringify(body)).not.toMatch(/ratings|insights|Nick Wiger/);
   });

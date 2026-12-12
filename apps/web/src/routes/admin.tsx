@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { BacklogSummary } from '@/features/admin/BacklogSummary';
+import { ReadingSchedule } from '@/features/admin/ReadingSchedule';
 import { Meter } from '@/features/admin/Meter';
 import {
   canQueue,
@@ -176,6 +177,15 @@ function AdminPage() {
             backlog={data.backlog}
             readBacklog={data.readBacklog}
           />
+
+          {data.backlog && !data.readBacklog && (
+            <ReadingSchedule
+              rows={rows}
+              usedMinutes={data.usedMinutes}
+              backlogCapMinutes={data.backlogCapMinutes}
+              transcriptsRepo={data.transcriptsRepo}
+            />
+          )}
 
           <div className="space-y-3">
             <ToggleGroup

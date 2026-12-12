@@ -18,6 +18,8 @@ export interface AdminDeps {
   maxRunning: number;
   backlog: boolean;
   readBacklog: boolean;
+  /** The private transcripts repo ("owner/repo"), when the back catalogue uses one. */
+  transcriptsRepo?: string;
 }
 
 /** Failed episodes can be queued again; anything else on its way or finished can't. */
@@ -38,6 +40,7 @@ function toAdmin(record: EarlyRecord): AdminEarlyRecord {
     ...(record.ratings && { scores: record.ratings.length }),
     ...(record.exportedAt && { exportedAt: record.exportedAt }),
     ...(read && { readVia: record.readVia ?? 'api' }),
+    ...(record.readsPr && { readsPr: record.readsPr }),
   };
 }
 
@@ -73,6 +76,7 @@ export function adminRouter(
       maxRunning: deps!.maxRunning,
       backlog: deps!.backlog,
       readBacklog: deps!.readBacklog,
+      ...(deps!.transcriptsRepo && { transcriptsRepo: deps!.transcriptsRepo }),
       records: records.map(toAdmin),
     };
     res.set('Cache-Control', 'no-store').json(body);

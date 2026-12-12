@@ -29,5 +29,6 @@ export function earlySettingsFromEnv(env: NodeJS.ProcessEnv = process.env) {
     maxRunning: Math.max(1, Number(env.EARLY_MAX_RUNNING ?? 1) || 1),
     backlog: env.EARLY_BACKLOG === 'true',
     readBacklog: env.EARLY_READ_BACKLOG === 'true',
+    transcriptsRepo: env.EARLY_TRANSCRIPTS_REPO || undefined,
   };
 }

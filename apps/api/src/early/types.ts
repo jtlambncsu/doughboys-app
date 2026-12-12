@@ -57,6 +57,8 @@ export interface EarlyRecord {
   exportedAt?: string;
   /** Read outside Claude's API and imported (ADR 0026); absent: read through the API. */
   readVia?: 'import';
+  /** Imported: the transcripts repo's pull request that brought the read, when known. */
+  readsPr?: number;
 }
 
 export interface EarlyStore {
