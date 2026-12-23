@@ -175,6 +175,23 @@ export function episodesRouter(
     res.json(await catalog.menu());
   });
 
+  // Food you can act on (ADR 0032): from the audio too, so served once that's public.
+  router.get('/order-guide', async (_req, res) => {
+    if (!showAudioInsights) {
+      res.status(404).json({ error: 'Not available yet' });
+      return;
+    }
+    res.json(await catalog.orderGuide());
+  });
+
+  router.get('/snack-or-wack', async (_req, res) => {
+    if (!showAudioInsights) {
+      res.status(404).json({ error: 'Not available yet' });
+      return;
+    }
+    res.json(await catalog.snackOrWack());
+  });
+
   router.get('/eras', async (_req, res) => {
     res.json(
       showAudioInsights

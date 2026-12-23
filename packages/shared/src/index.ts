@@ -16,3 +16,4 @@ export * from './cuisines.js';
 export * from './rankings.js';
 export * from './menu.js';
 export * from './eras.js';
+export * from './orderGuide.js';

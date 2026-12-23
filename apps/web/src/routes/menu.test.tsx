@@ -62,7 +62,7 @@ describe('menu hall of fame', () => {
     expect(loved).toHaveTextContent('3 loved');
     expect(screen.getByRole('list', { name: 'Most hated' })).toHaveTextContent('Nacho Fries');
     await userEvent.click(screen.getByRole('button', { name: 'Fries and sides' }));
-    expect(screen.getByText(/Most hated/, { selector: 'dt' }).nextSibling).toHaveTextContent(
+    expect(screen.getByRole('list', { name: 'Worst fries and sides' })).toHaveTextContent(
       'Nacho Fries at Taco Bell',
     );
     expect(screen.getByRole('list', { name: 'Ordered most' })).toHaveTextContent('3 orders');
