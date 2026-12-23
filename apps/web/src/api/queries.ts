@@ -165,3 +165,9 @@ export function createQueryClient() {
     defaultOptions: { queries: { staleTime: 10 * 60 * 1000 } },
   });
 }
+
+export const tastesQueryOptions = (api: DoughboysApi) =>
+  queryOptions({ queryKey: ['tastes'], queryFn: api.tastes });
+
+export const scoreChangesQueryOptions = (api: DoughboysApi) =>
+  queryOptions({ queryKey: ['score-changes'], queryFn: api.scoreChanges });

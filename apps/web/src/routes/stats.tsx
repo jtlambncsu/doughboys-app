@@ -8,6 +8,16 @@ export const Route = createFileRoute('/stats')({
 /** Every stats page, in one place so the main menu stays short. */
 const PAGES = [
   {
+    to: '/tastes',
+    title: 'Nick and Mitch’s tastes',
+    blurb: 'What each host loves and can’t stand, by kind of dish and food type.',
+  },
+  {
+    to: '/score-changes',
+    title: '“I’m changing my score”',
+    blurb: 'Every mid-episode score change, and who changes their mind most.',
+  },
+  {
     to: '/order',
     title: 'What should I order?',
     blurb: 'The best dishes at every chain, and the ones to skip. Search a chain or a dish.',

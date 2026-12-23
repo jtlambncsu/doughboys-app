@@ -14,6 +14,7 @@ import {
   displayName,
   episodesByChain,
   guestDetail,
+  guestDishes,
   guestSummary,
   themeSummary,
   type ChainDetail,
@@ -138,7 +139,14 @@ export function episodesRouter(
       return;
     }
     const full = await store.getEpisodes(guest.episodes.map((e) => e.slug));
-    res.json(guestDetail(guest, full));
+    const detail = guestDetail(guest, full);
+    if (!showAudioInsights) {
+      res.json(detail);
+      return;
+    }
+    // What they thought of each dish, from the audio (ADR 0034).
+    const [all, insights] = await Promise.all([catalog.episodes(), catalog.insights()]);
+    res.json({ ...detail, dishes: guestDishes(guest.id, full, insights, all) });
   });
 
   // Theme months and weeks (ADR 0024): the list, then one with its episodes.
@@ -182,6 +190,23 @@ export function episodesRouter(
       return;
     }
     res.json(await catalog.orderGuide());
+  });
+
+  // People and their tastes (ADR 0034): from the audio too.
+  router.get('/tastes', async (_req, res) => {
+    if (!showAudioInsights) {
+      res.status(404).json({ error: 'Not available yet' });
+      return;
+    }
+    res.json(await catalog.tastes());
+  });
+
+  router.get('/score-changes', async (_req, res) => {
+    if (!showAudioInsights) {
+      res.status(404).json({ error: 'Not available yet' });
+      return;
+    }
+    res.json(await catalog.scoreChanges());
   });
 
   router.get('/snack-or-wack', async (_req, res) => {

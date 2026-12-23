@@ -7,6 +7,8 @@ import {
   type Series,
 } from './episode.js';
 import { averageForks } from './forks.js';
+import { verdictSchema, type AudioInsights } from './audioInsights.js';
+import { displayName, episodesByChain } from './chains.js';
 import { countPlates, plateCountsSchema, plateFor } from './plates.js';
 
 /**
@@ -165,6 +167,52 @@ export const hotTakeSchema = guestScoreSchema.extend({
 });
 export type HotTake = z.infer<typeof hotTakeSchema>;
 
+/** A dish a guest gave a verdict on, with where and when. */
+export const guestDishSchema = z.object({
+  item: z.string(),
+  verdict: verdictSchema,
+  note: z.string(),
+  chain: z.object({ slug: z.string(), name: z.string() }).optional(),
+  episode: z.object({ slug: z.string(), title: z.string(), releaseDate: z.string().optional() }),
+});
+export type GuestDish = z.infer<typeof guestDishSchema>;
+
+/** Every verdict a guest gave, newest first, from their episodes' audio. */
+export function guestDishes(
+  guestId: string,
+  episodes: EpisodeSummary[],
+  insights: Map<string, Pick<AudioInsights, 'items'>>,
+  allEpisodes: EpisodeSummary[] = episodes,
+): GuestDish[] {
+  const chainOf = new Map<string, { slug: string; name: string }>();
+  for (const [slug, visits] of episodesByChain(allEpisodes)) {
+    const name = displayName(visits);
+    for (const v of visits) chainOf.set(v.slug, { slug, name });
+  }
+  return [...episodes]
+    .sort((a, b) => (b.releaseDate ?? '').localeCompare(a.releaseDate ?? ''))
+    .flatMap((episode) =>
+      (insights.get(episode.slug)?.items ?? [])
+        .filter((v) => cleanGuest(v.person)?.id === guestId)
+        .map((v) => {
+          const chain = chainOf.get(episode.slug);
+          return {
+            item: v.item,
+            verdict: v.verdict,
+            note: v.note,
+            ...(chain && { chain }),
+            episode: episodeRef(episode),
+          };
+        }),
+    );
+}
+
+const episodeRef = (e: EpisodeSummary) => ({
+  slug: e.slug,
+  title: e.title,
+  ...(e.releaseDate && { releaseDate: e.releaseDate }),
+});
+
 export const guestDetailSchema = guestSummarySchema.extend({
   episodes: z.array(episodeSummarySchema),
   /** Their own scores, newest first. */
@@ -177,6 +225,8 @@ export const guestDetailSchema = guestSummarySchema.extend({
   oftenWith: z.array(z.object({ id: z.string(), name: z.string(), count: z.number() })),
   /** Where they disagreed most with the rest of the table (a point or more), biggest first. */
   hotTakes: z.array(hotTakeSchema),
+  /** Dishes they gave a verdict on, from the audio (ADR 0034); only while that's public. */
+  dishes: z.array(guestDishSchema).optional(),
 });
 export type GuestDetail = z.infer<typeof guestDetailSchema>;
 

@@ -17,3 +17,4 @@ export * from './rankings.js';
 export * from './menu.js';
 export * from './eras.js';
 export * from './orderGuide.js';
+export * from './tastes.js';

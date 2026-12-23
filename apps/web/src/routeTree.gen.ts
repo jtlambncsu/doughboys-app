@@ -18,8 +18,10 @@ import { Route as NickVsMitchRouteImport } from './routes/nick-vs-mitch'
 import { Route as OrderRouteImport } from './routes/order'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RankingsRouteImport } from './routes/rankings'
+import { Route as ScoreChangesRouteImport } from './routes/score-changes'
 import { Route as SnackOrWackRouteImport } from './routes/snack-or-wack'
 import { Route as StatsRouteImport } from './routes/stats'
+import { Route as TastesRouteImport } from './routes/tastes'
 import { Route as ChainsSlugRouteImport } from './routes/chains/$slug'
 import { Route as DraftsIndexRouteImport } from './routes/drafts/index'
 import { Route as DraftsIdRouteImport } from './routes/drafts/$id'
@@ -77,6 +79,11 @@ const RankingsRoute = RankingsRouteImport.update({
   path: '/rankings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ScoreChangesRoute = ScoreChangesRouteImport.update({
+  id: '/score-changes',
+  path: '/score-changes',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SnackOrWackRoute = SnackOrWackRouteImport.update({
   id: '/snack-or-wack',
   path: '/snack-or-wack',
@@ -85,6 +92,11 @@ const SnackOrWackRoute = SnackOrWackRouteImport.update({
 const StatsRoute = StatsRouteImport.update({
   id: '/stats',
   path: '/stats',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TastesRoute = TastesRouteImport.update({
+  id: '/tastes',
+  path: '/tastes',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ChainsSlugRoute = ChainsSlugRouteImport.update({
@@ -153,8 +165,10 @@ export interface FileRoutesByFullPath {
   '/order': typeof OrderRoute
   '/privacy': typeof PrivacyRoute
   '/rankings': typeof RankingsRoute
+  '/score-changes': typeof ScoreChangesRoute
   '/snack-or-wack': typeof SnackOrWackRoute
   '/stats': typeof StatsRoute
+  '/tastes': typeof TastesRoute
   '/chains/$slug': typeof ChainsSlugRoute
   '/drafts/$id': typeof DraftsIdRoute
   '/episodes/$slug': typeof EpisodesSlugRoute
@@ -177,8 +191,10 @@ export interface FileRoutesByTo {
   '/order': typeof OrderRoute
   '/privacy': typeof PrivacyRoute
   '/rankings': typeof RankingsRoute
+  '/score-changes': typeof ScoreChangesRoute
   '/snack-or-wack': typeof SnackOrWackRoute
   '/stats': typeof StatsRoute
+  '/tastes': typeof TastesRoute
   '/chains/$slug': typeof ChainsSlugRoute
   '/drafts/$id': typeof DraftsIdRoute
   '/episodes/$slug': typeof EpisodesSlugRoute
@@ -202,8 +218,10 @@ export interface FileRoutesById {
   '/order': typeof OrderRoute
   '/privacy': typeof PrivacyRoute
   '/rankings': typeof RankingsRoute
+  '/score-changes': typeof ScoreChangesRoute
   '/snack-or-wack': typeof SnackOrWackRoute
   '/stats': typeof StatsRoute
+  '/tastes': typeof TastesRoute
   '/chains/$slug': typeof ChainsSlugRoute
   '/drafts/$id': typeof DraftsIdRoute
   '/episodes/$slug': typeof EpisodesSlugRoute
@@ -228,8 +246,10 @@ export interface FileRouteTypes {
     | '/order'
     | '/privacy'
     | '/rankings'
+    | '/score-changes'
     | '/snack-or-wack'
     | '/stats'
+    | '/tastes'
     | '/chains/$slug'
     | '/drafts/$id'
     | '/episodes/$slug'
@@ -252,8 +272,10 @@ export interface FileRouteTypes {
     | '/order'
     | '/privacy'
     | '/rankings'
+    | '/score-changes'
     | '/snack-or-wack'
     | '/stats'
+    | '/tastes'
     | '/chains/$slug'
     | '/drafts/$id'
     | '/episodes/$slug'
@@ -276,8 +298,10 @@ export interface FileRouteTypes {
     | '/order'
     | '/privacy'
     | '/rankings'
+    | '/score-changes'
     | '/snack-or-wack'
     | '/stats'
+    | '/tastes'
     | '/chains/$slug'
     | '/drafts/$id'
     | '/episodes/$slug'
@@ -301,8 +325,10 @@ export interface RootRouteChildren {
   OrderRoute: typeof OrderRoute
   PrivacyRoute: typeof PrivacyRoute
   RankingsRoute: typeof RankingsRoute
+  ScoreChangesRoute: typeof ScoreChangesRoute
   SnackOrWackRoute: typeof SnackOrWackRoute
   StatsRoute: typeof StatsRoute
+  TastesRoute: typeof TastesRoute
   ChainsSlugRoute: typeof ChainsSlugRoute
   DraftsIdRoute: typeof DraftsIdRoute
   EpisodesSlugRoute: typeof EpisodesSlugRoute
@@ -381,6 +407,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RankingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/score-changes': {
+      id: '/score-changes'
+      path: '/score-changes'
+      fullPath: '/score-changes'
+      preLoaderRoute: typeof ScoreChangesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/snack-or-wack': {
       id: '/snack-or-wack'
       path: '/snack-or-wack'
@@ -393,6 +426,13 @@ declare module '@tanstack/react-router' {
       path: '/stats'
       fullPath: '/stats'
       preLoaderRoute: typeof StatsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tastes': {
+      id: '/tastes'
+      path: '/tastes'
+      fullPath: '/tastes'
+      preLoaderRoute: typeof TastesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/chains/$slug': {
@@ -485,8 +525,10 @@ const rootRouteChildren: RootRouteChildren = {
   OrderRoute: OrderRoute,
   PrivacyRoute: PrivacyRoute,
   RankingsRoute: RankingsRoute,
+  ScoreChangesRoute: ScoreChangesRoute,
   SnackOrWackRoute: SnackOrWackRoute,
   StatsRoute: StatsRoute,
+  TastesRoute: TastesRoute,
   ChainsSlugRoute: ChainsSlugRoute,
   DraftsIdRoute: DraftsIdRoute,
   EpisodesSlugRoute: EpisodesSlugRoute,

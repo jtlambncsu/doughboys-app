@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { ArrowLeft } from 'lucide-react';
-import type { GuestDetail } from '@doughboys-app/shared';
+import { ArrowLeft, ThumbsDown, ThumbsUp } from 'lucide-react';
+import type { GuestDetail, GuestDish } from '@doughboys-app/shared';
 import { chainsQueryOptions, guestQueryOptions } from '@/api/queries';
 import { ChainLogo } from '@/components/ChainLogo';
 import { ForkScore } from '@/components/ForkScore';
@@ -152,6 +152,8 @@ function GuestPage() {
         </section>
       )}
 
+      {guest.dishes && guest.dishes.length > 0 && <GuestDishes dishes={guest.dishes} />}
+
       {guest.scores.length > 0 && (
         <section aria-labelledby="scores" className="space-y-2">
           <h2 id="scores" className="font-heading text-lg font-semibold">
@@ -222,5 +224,69 @@ function GuestPage() {
         </ul>
       </section>
     </article>
+  );
+}
+
+/** Dishes shown on each side before the rest are left out. */
+const DISHES = 6;
+
+/** What a guest loved and hated, from the audio (ADR 0034). */
+function GuestDishes({ dishes }: { dishes: GuestDish[] }) {
+  const loved = dishes.filter((d) => d.verdict === 'loved' || d.verdict === 'liked');
+  const hated = dishes.filter((d) => d.verdict === 'disliked');
+  // Loved before liked, keeping newest first within each.
+  loved.sort((a, b) => Number(b.verdict === 'loved') - Number(a.verdict === 'loved'));
+  return (
+    <section aria-labelledby="dishes" className="space-y-2">
+      <h2 id="dishes" className="font-heading text-lg font-semibold">
+        What they thought of the food
+      </h2>
+      <p className="text-muted-foreground text-sm">
+        {dishes.length} {dishes.length === 1 ? 'verdict' : 'verdicts'} from their episodes read from
+        the audio.
+      </p>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <DishSide title="Loved" dishes={loved} good />
+        <DishSide title="Hated" dishes={hated} good={false} />
+      </div>
+    </section>
+  );
+}
+
+function DishSide({ title, dishes, good }: { title: string; dishes: GuestDish[]; good: boolean }) {
+  const Icon = good ? ThumbsUp : ThumbsDown;
+  return (
+    <div className="bg-card min-w-0 rounded-xl border p-3">
+      <h3 className="mb-1 flex items-center gap-1.5 text-sm font-semibold">
+        <Icon aria-hidden className={cn('size-4', good ? 'text-emerald-500' : 'text-rose-500')} />
+        {title}
+      </h3>
+      {dishes.length ? (
+        <ul aria-label={title} className="divide-y">
+          {dishes.slice(0, DISHES).map((dish, n) => (
+            <li key={`${dish.episode.slug}/${dish.item}/${n}`}>
+              <Link
+                to="/episodes/$slug"
+                params={{ slug: dish.episode.slug }}
+                className="hover:bg-accent -mx-1 block rounded-md px-1 py-1.5 text-sm"
+              >
+                <span className="block truncate">
+                  <span className="font-medium">{dish.item}</span>
+                  {dish.chain && (
+                    <span className="text-muted-foreground"> at {dish.chain.name}</span>
+                  )}
+                </span>
+                <span className="text-muted-foreground block truncate text-xs">
+                  {dish.verdict}
+                  {dish.note && ` · “${dish.note}”`}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-muted-foreground text-sm">None heard</p>
+      )}
+    </div>
   );
 }

@@ -67,6 +67,8 @@ conventions; when in doubt, do what Puzzle Log does.
   item's `kind` and the episode's recurring `bits`.
 - Food you can act on (ADR 0032): `orderGuide.ts` (what to order, Snack or Wack archive) and
   each dish kind's `top`/`bottom` in `menu.ts`; served only with `AUDIO_INSIGHTS_PUBLIC`.
+- People and their tastes (ADR 0034): `tastes.ts` (host profiles, score changes) and
+  `guestDishes` in `guests.ts`; served only with `AUDIO_INSIGHTS_PUBLIC`.
 - Ideas for later are in `docs/ROADMAP.md`.
 - Shared: Zod schemas and pure logic in `packages/shared` (consumed as TypeScript source).
 - Infra: AWS CDK in `infra/`, deployed by GitHub Actions on pushes to `main` using OIDC.

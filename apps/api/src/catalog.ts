@@ -10,6 +10,8 @@ import {
   buildMenuHallOfFame,
   buildOrderGuide,
   buildSnackOrWack,
+  buildTastes,
+  buildScoreChanges,
   buildEras,
   type Rankings,
   type MenuHallOfFame,
@@ -169,6 +171,12 @@ export function createCatalog(
     async () => buildOrderGuide(await episodes(), await insights()),
     cacheMs,
   );
+  // People and their tastes (ADR 0034): each host's taste profile, and every score change.
+  const tastes = cached(async () => buildTastes(await episodes(), await insights()), cacheMs);
+  const scoreChanges = cached(
+    async () => buildScoreChanges(await episodes(), await insights()),
+    cacheMs,
+  );
   const snackOrWack = cached(
     async () => buildSnackOrWack(await episodes(), await insights()),
     cacheMs,
@@ -180,6 +188,8 @@ export function createCatalog(
     menu,
     orderGuide,
     snackOrWack,
+    tastes,
+    scoreChanges,
     eras,
     guests,
     ratings,

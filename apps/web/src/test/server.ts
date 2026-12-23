@@ -3,6 +3,9 @@ import { setupServer } from 'msw/node';
 import {
   chainLeaderboard,
   guestDetail,
+  guestDishes,
+  buildTastes,
+  buildScoreChanges,
   guestSummary,
   indexGuests,
   buildThemes,
@@ -140,6 +143,10 @@ export const handlers = [
   http.get('/api/order-guide', () =>
     HttpResponse.json(buildOrderGuide(db.summaries(), db.insights())),
   ),
+  http.get('/api/tastes', () => HttpResponse.json(buildTastes(db.summaries(), db.insights()))),
+  http.get('/api/score-changes', () =>
+    HttpResponse.json(buildScoreChanges(db.summaries(), db.insights())),
+  ),
   http.get('/api/snack-or-wack', () =>
     HttpResponse.json(buildSnackOrWack(db.summaries(), db.insights())),
   ),
@@ -156,7 +163,10 @@ export const handlers = [
   http.get('/api/guests/:id', ({ params }) => {
     const guest = indexGuests(db.summaries()).get(String(params.id));
     return guest
-      ? HttpResponse.json(guestDetail(guest, [...db.episodes.values()]))
+      ? HttpResponse.json({
+          ...guestDetail(guest, [...db.episodes.values()]),
+          dishes: guestDishes(guest.id, [...db.episodes.values()], db.insights()),
+        })
       : HttpResponse.json({ error: 'Guest not found' }, { status: 404 });
   }),
   http.get('/api/drafts', () =>

@@ -285,6 +285,8 @@ describe('audio insights (ADR 0019)', () => {
     await request(app).get('/api/menu').expect(404);
     await request(app).get('/api/order-guide').expect(404);
     await request(app).get('/api/snack-or-wack').expect(404);
+    await request(app).get('/api/tastes').expect(404);
+    await request(app).get('/api/score-changes').expect(404);
     expect((await request(app).get('/api/eras').expect(200)).body.read).toBe(0);
   });
 
@@ -306,6 +308,17 @@ describe('audio insights (ADR 0019)', () => {
     const guide = await request(app).get('/api/order-guide').expect(200);
     expect(guide.body[0]).toMatchObject({ chain: { slug: 'taco-bell' } });
     expect(guide.body[0].order[0].item).toBe('Crunchwrap Supreme');
+    const tastes = await request(app).get('/api/tastes').expect(200);
+    expect(tastes.body.hosts[0]).toMatchObject({ name: 'Nick Wiger', counts: { loved: 1 } });
+    expect(tastes.body.hosts[0].loved[0]).toMatchObject({ item: 'Crunchwrap Supreme' });
+    const changes = await request(app).get('/api/score-changes').expect(200);
+    expect(changes.body.changes[0]).toMatchObject({
+      person: 'Nick Wiger',
+      to: 4.5,
+      chain: { slug: 'taco-bell' },
+      episode: { slug: elsewhere.slug },
+    });
+    expect(changes.body.people).toEqual([{ name: 'Nick Wiger', changes: 1, up: 1, down: 0 }]);
     const calls = await request(app).get('/api/snack-or-wack').expect(200);
     expect(calls.body.calls[0]).toMatchObject({
       item: 'Takis',
