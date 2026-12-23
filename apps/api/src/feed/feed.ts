@@ -179,7 +179,8 @@ function titleWords(title: string) {
   return new Set(words.filter((word) => word.length > 1 && !IGNORED_WORDS.has(word)));
 }
 
-type AudioItem = Pick<FeedAudio, 'number' | 'title' | 'audioUrl' | 'durationSeconds'>;
+type FeedItem = Pick<FeedEpisode, 'number' | 'title' | 'audioUrl' | 'durationSeconds'>;
+type AudioItem = FeedItem & { audioUrl: string };
 
 /**
  * Finds an episode's audio (ADR 0033, 0036). First by title, when exactly one feed item has
@@ -189,9 +190,8 @@ type AudioItem = Pick<FeedAudio, 'number' | 'title' | 'audioUrl' | 'durationSeco
  * names, the chain) with the episode's. A tie matches nothing: wrong audio is worse than none.
  */
 export async function feedAudioFinder(feed: FeedSource) {
-  const items: AudioItem[] = (feed.audio ? await feed.audio() : await feed.episodes()).filter(
-    (item): item is AudioItem => Boolean(item.audioUrl),
-  );
+  const source: FeedItem[] = feed.audio ? await feed.audio() : await feed.episodes();
+  const items = source.filter((item): item is AudioItem => Boolean(item.audioUrl));
   const group = (key: (item: AudioItem) => string) => {
     const groups = new Map<string, AudioItem[]>();
     for (const item of items) {
