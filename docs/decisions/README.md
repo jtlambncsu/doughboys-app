@@ -43,3 +43,4 @@ New decision? Copy [`0000-template.md`](0000-template.md) to the next number.
 | [0033](0033-match-old-episodes-by-title.md)         | Finding old episodes' audio by title when the feed has no number                 |
 | [0034](0034-people-and-their-tastes.md)             | People and their tastes: host taste profiles, guest food verdicts, score changes |
 | [0035](0035-special-visits.md)                      | Special visits: tie-in menus and spin-offs under their chain, out of its score   |
+| [0036](0036-feed-numbers-shared-with-bonuses.md)    | Matching audio when the feed reuses or shifts episode numbers                    |
