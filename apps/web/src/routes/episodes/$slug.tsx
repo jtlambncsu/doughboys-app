@@ -49,6 +49,12 @@ function EpisodePage() {
             {episode.restaurant}
           </Link>
         )}
+        {episode.special && (
+          <p className="text-muted-foreground text-sm">
+            <Badge variant="outline">Limited-time</Badge> {episode.special}: left out of the
+            chain&rsquo;s score
+          </p>
+        )}
         {episode.guests.length > 0 && (
           <p className="text-muted-foreground text-sm">
             With <GuestLinks guests={episode.guests} />

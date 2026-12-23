@@ -62,7 +62,7 @@ const FALLBACK_PRIOR = 3.5;
 
 /** The overall average that scores are pulled toward: the mean of every rated episode. */
 export function scorePrior(episodes: EpisodeSummary[]): number {
-  const rated = episodes.filter((e) => e.restaurant && e.averageForks !== undefined);
+  const rated = episodes.filter((e) => e.restaurant && e.averageForks !== undefined && !e.special);
   return rated.length
     ? rated.reduce((sum, e) => sum + e.averageForks!, 0) / rated.length
     : FALLBACK_PRIOR;
@@ -84,7 +84,8 @@ export function chainRow(
   info: ReadonlyMap<string, ChainInfo> = new Map(),
   prior = FALLBACK_PRIOR,
 ): Chain | undefined {
-  const rated = visits.filter((v) => v.averageForks !== undefined);
+  // Special visits (ADR 0035) are listed with the chain but don't count towards its score.
+  const rated = visits.filter((v) => v.averageForks !== undefined && !v.special);
   if (rated.length === 0) return undefined;
   const name = displayName(visits);
   const known = infoFor(name, visits, info);
@@ -101,7 +102,7 @@ export function chainRow(
     visits: visits.length,
     ratedVisits: rated.length,
     latestEpisode: visits.reduce((a, b) => (byDate(a, b) < 0 ? b : a)).slug,
-    plates: countPlates(visits),
+    plates: countPlates(visits.filter((v) => !v.special)),
     ...(latestRated.plate && { club: latestRated.plate }),
     ...(known && { category: known.category }),
     ...(known?.domain && { domain: known.domain }),

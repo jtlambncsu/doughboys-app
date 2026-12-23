@@ -36,8 +36,9 @@ export function buildOrderGuide(
 ): OrderGuideChain[] {
   const guide: OrderGuideChain[] = [];
   for (const [slug, visits] of episodesByChain(episodes)) {
+    // Limited-time menus (ADR 0035) can't be ordered any more.
     const read = visits
-      .filter((v) => insights.get(v.slug)?.items.length)
+      .filter((v) => !v.special && insights.get(v.slug)?.items.length)
       .sort((a, b) => (b.releaseDate ?? '').localeCompare(a.releaseDate ?? ''));
     if (!read.length) continue;
     const items = summarizeItems(read.flatMap((v) => insights.get(v.slug)!.items));

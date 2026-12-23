@@ -38,8 +38,11 @@ function ChainPage() {
   const { data: chain } = useSuspenseQuery(chainQueryOptions(api, slug));
   const fanRatings = useQuery(chainRatingsQueryOptions(api, slug));
 
-  const rated = chain.episodes.filter((e) => e.averageForks !== undefined);
-  const mentions = chain.episodes.filter((e) => e.averageForks === undefined).reverse();
+  // Tie-ins and spin-offs (ADR 0035) get their own list and stay out of the chain's figures.
+  const regular = chain.episodes.filter((e) => !e.special);
+  const specials = chain.episodes.filter((e) => e.special).reverse();
+  const rated = regular.filter((e) => e.averageForks !== undefined);
+  const mentions = regular.filter((e) => e.averageForks === undefined).reverse();
   // Newest first, each with its visit number and the change since the visit before.
   const visits = rated
     .map((episode, i) => ({
@@ -80,7 +83,7 @@ function ChainPage() {
 
       <ScoreCompare critic={chain.averageForks} audience={fanRatings.data?.audience} />
 
-      {rated.length >= 2 && <ScoreChart episodes={chain.episodes} />}
+      {rated.length >= 2 && <ScoreChart episodes={regular} />}
 
       {chain.whatToOrder && <WhatToOrder items={chain.whatToOrder} />}
 
@@ -102,6 +105,41 @@ function ChainPage() {
               </li>
             ))}
           </ol>
+        </section>
+      )}
+
+      {specials.length > 0 && (
+        <section aria-labelledby="specials" className="space-y-2">
+          <h2 id="specials" className="font-heading text-lg font-semibold">
+            Limited-time and spin-off visits
+          </h2>
+          <p className="text-muted-foreground text-sm">
+            Tie-in menus and spin-offs, scored on their own and left out of {chain.name}&rsquo;s
+            average and score.
+          </p>
+          <ul aria-label="Special visits" className="divide-y rounded-xl border">
+            {specials.map((episode) => (
+              <li key={episode.slug}>
+                <Link
+                  to="/episodes/$slug"
+                  params={{ slug: episode.slug }}
+                  className="hover:bg-accent flex items-center gap-3 px-3 py-2"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">{episode.special}</span>
+                    <span className="text-muted-foreground block truncate text-xs">
+                      {episode.title} · {formatDate(episode.releaseDate)}
+                    </span>
+                  </span>
+                  {episode.averageForks !== undefined ? (
+                    <ForkScore value={episode.averageForks} />
+                  ) : (
+                    <span className="text-muted-foreground shrink-0 text-xs">Not scored yet</span>
+                  )}
+                </Link>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 

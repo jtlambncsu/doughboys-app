@@ -18,3 +18,4 @@ export * from './menu.js';
 export * from './eras.js';
 export * from './orderGuide.js';
 export * from './tastes.js';
+export * from './variants.js';

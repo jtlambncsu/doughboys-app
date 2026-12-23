@@ -207,14 +207,38 @@ export class PodcastFeedSource implements FeedSource {
 }
 
 /**
- * A feed episode as an Episode, for numbers the wiki doesn't have yet. Its chain is the
- * known chain named in "before a review of …" (matched by slug, so "Chipotle" finds
- * "Chipotle"), or that name as written.
+ * Where a feed episode went, from "before a review of …": the known chain it names (matched
+ * by slug, so "Chipotle" finds "Chipotle"), or that name as written. A numbered return visit
+ * ("Dunkin' 4") whose review names more than the chain ("the Dunkin' Avengers Menu") is that
+ * chain, marked special with the rest of the name (ADR 0035).
  */
+export function feedRestaurant(
+  title: string,
+  reviewOf: string | undefined,
+  knownChains: Map<string, string>,
+): { restaurant?: string; special?: string } {
+  if (!reviewOf) return {};
+  const named = reviewOf.replace(/^the\s+/i, '');
+  const exact = knownChains.get(chainSlug(named));
+  if (exact) return { restaurant: exact };
+  // "Dunkin' 4 with Shaun Diston" -> "Dunkin'", a return visit to a chain we know.
+  const visit = title.match(/^(.+?)\s+\d+\b/)?.[1];
+  if (visit) {
+    const prefix = chainSlug(visit);
+    const matches = [...knownChains].filter(
+      ([slug]) => slug === prefix || slug.startsWith(`${prefix}-`),
+    );
+    if (matches.length === 1 && chainSlug(named).startsWith(prefix)) {
+      const rest = named.slice(visit.length).trim();
+      return { restaurant: matches[0]![1], ...(rest && { special: rest }) };
+    }
+  }
+  return { restaurant: named };
+}
+
+/** A feed episode as an Episode, for numbers the wiki doesn't have yet. */
 export function episodeFromFeed(item: FeedEpisode, knownChains: Map<string, string>): Episode {
-  const restaurant = item.reviewOf
-    ? (knownChains.get(chainSlug(item.reviewOf)) ?? item.reviewOf)
-    : undefined;
+  const { restaurant, special } = feedRestaurant(item.title, item.reviewOf, knownChains);
   return {
     slug: item.title,
     title: item.title,
@@ -222,6 +246,7 @@ export function episodeFromFeed(item: FeedEpisode, knownChains: Map<string, stri
     series: 'main',
     releaseDate: item.releaseDate,
     ...(restaurant && { restaurant }),
+    ...(special && { special }),
     guests: [],
     ratings: [],
     source: 'feed',

@@ -267,7 +267,7 @@ export function episodesRouter(
       visits: full.length,
       ratedVisits: row?.ratedVisits ?? 0,
       episodes: full,
-      plates: countPlates(full),
+      plates: countPlates(full.filter((v) => !v.special)),
       ...(row?.club && { club: row.club }),
     };
     const records = tournamentRecords(tournaments, slug);
@@ -275,7 +275,9 @@ export function episodesRouter(
 
     // From the audio (ADR 0019): what to order, from this chain's visits, newest first; and
     // score changes about it, from any episode.
+    // Limited-time menus (ADR 0035) are left out: those dishes can't be ordered any more.
     const verdicts = [...full]
+      .filter((visit) => !visit.special)
       .reverse()
       .flatMap((visit) => allInsights.get(visit.slug)?.items ?? []);
     if (verdicts.length) detail.whatToOrder = summarizeItems(verdicts);

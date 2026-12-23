@@ -107,6 +107,24 @@ describe('chain page', () => {
     expect(within(others).getByRole('link')).toHaveTextContent('Munch Madness');
   });
 
+  it('lists limited-time visits on their own, out of the chain score (ADR 0035)', async () => {
+    seedTacoBell();
+    db.add({
+      slug: 'Taco Bell 9 with Someone',
+      number: '900',
+      restaurant: 'Taco Bell',
+      special: 'Avengers menu',
+      releaseDate: '2026-12-10',
+      averageForks: 1,
+    });
+    renderApp('/chains/taco-bell');
+
+    const specials = await screen.findByRole('list', { name: 'Special visits' });
+    expect(specials).toHaveTextContent('Avengers menu');
+    expect(specials).toHaveTextContent('Taco Bell 9 with Someone');
+    expect(screen.getByRole('list', { name: 'Rated visits' })).not.toHaveTextContent('Taco Bell 9');
+  });
+
   it('opens an episode from a visit', async () => {
     seedTacoBell();
     renderApp(chainUrl('Taco Bell'));

@@ -3,6 +3,7 @@ import {
   chainsInEpisodes,
   isDraftPage,
   tournamentOf,
+  withVariant,
   type Episode,
 } from '@doughboys-app/shared';
 import { readDraftPages, type DraftPage } from '../drafts/read.js';
@@ -99,11 +100,14 @@ export async function importFromWiki(
       draftPages.push({ slug: episode.slug, title: episode.title, wikitext: page.wikitext });
     }
     const entry = restaurants.get(normalizeTitle(page.title));
-    episodes.push({
-      ...episode,
-      ...(entry && { restaurant: entry.restaurant }),
-      ...(entry?.rating !== undefined && { averageForks: entry.rating }),
-    });
+    // Spin-offs and tie-ins go under their chain, marked special (ADR 0035).
+    episodes.push(
+      withVariant({
+        ...episode,
+        ...(entry && { restaurant: entry.restaurant }),
+        ...(entry?.rating !== undefined && { averageForks: entry.rating }),
+      }),
+    );
   }
 
   // Related links can point at pages that aren't episodes (or don't exist); drop those.
@@ -186,7 +190,7 @@ async function newFromFeed(
     ) as Map<string, string>;
     const added = items
       .filter((item) => !numbers.has(item.number))
-      .map((item) => episodeFromFeed(item, knownChains))
+      .map((item) => withVariant(episodeFromFeed(item, knownChains)))
       .filter((episode) => !slugs.has(episode.slug));
     return { added };
   } catch (error) {

@@ -42,3 +42,4 @@ New decision? Copy [`0000-template.md`](0000-template.md) to the next number.
 | [0032](0032-food-you-can-act-on.md)                 | Food you can act on: what to order, best of each kind, Snack or Wack             |
 | [0033](0033-match-old-episodes-by-title.md)         | Finding old episodes' audio by title when the feed has no number                 |
 | [0034](0034-people-and-their-tastes.md)             | People and their tastes: host taste profiles, guest food verdicts, score changes |
+| [0035](0035-special-visits.md)                      | Special visits: tie-in menus and spin-offs under their chain, out of its score   |

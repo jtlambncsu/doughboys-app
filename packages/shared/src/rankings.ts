@@ -157,7 +157,9 @@ export function buildRankings(
         : cuisine
           ? CUISINE_LABEL[cuisine]
           : 'Not sorted yet';
-    const rated = visits.filter((v) => v.averageForks !== undefined && v.averageForks <= 5);
+    const rated = visits.filter(
+      (v) => v.averageForks !== undefined && v.averageForks <= 5 && !v.special,
+    );
     if (!rated.length) continue;
     const group = groups.get(id) ?? {
       label,

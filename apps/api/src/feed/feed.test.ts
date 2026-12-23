@@ -4,6 +4,7 @@ import {
   descriptionText,
   durationSeconds,
   episodeFromFeed,
+  feedRestaurant,
   feedAudioFinder,
   isAudio,
   parseFeed,
@@ -132,5 +133,38 @@ describe('feedAudioFinder', () => {
   it('works with a source that only has numbered episodes', async () => {
     const find = await feedAudioFinder({ episodes: async () => [] });
     expect(find({ number: '1', title: 'Pilot' })).toBeUndefined();
+  });
+});
+
+describe('feedRestaurant (ADR 0035)', () => {
+  const known = new Map([
+    ['dunkin-donuts', "Dunkin' Donuts"],
+    ['steak-n-shake', "Steak 'n Shake"],
+    ['chipotle', 'Chipotle'],
+  ]);
+
+  it('files a return visit to a tie-in menu under the chain, marked special', () => {
+    expect(
+      feedRestaurant("Dunkin' 4 with Shaun Diston", "the Dunkin' Avengers Menu", known),
+    ).toEqual({ restaurant: "Dunkin' Donuts", special: 'Avengers Menu' });
+  });
+
+  it('keeps a different place named in a numbered episode', () => {
+    expect(
+      feedRestaurant(
+        "Steak 'n Shake 11 Damon's Steak House with Evan Susser",
+        "Damon's Steakhouse",
+        known,
+      ),
+    ).toEqual({ restaurant: "Damon's Steakhouse" });
+  });
+
+  it('matches known chains, dropping a leading "the"', () => {
+    expect(feedRestaurant('Chipotle 5 with Somebody', 'the Chipotle', known)).toEqual({
+      restaurant: 'Chipotle',
+    });
+    expect(feedRestaurant('New Place with Somebody', 'New Place', known)).toEqual({
+      restaurant: 'New Place',
+    });
   });
 });

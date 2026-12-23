@@ -57,6 +57,11 @@ export const episodeSchema = z.object({
   releaseDate: z.string().optional(),
   /** The chain or restaurant reviewed, from the wiki's Restaurants list. */
   restaurant: z.string().optional(),
+  /**
+   * A limited-time tie-in or spin-off visit ("Avengers menu", "In Canada"): listed with the
+   * chain, but not in its average, score or plate club (ADR 0035).
+   */
+  special: z.string().optional(),
   guests: z.array(z.string()),
   ratings: z.array(ratingSchema),
   /**

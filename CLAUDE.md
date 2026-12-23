@@ -69,6 +69,8 @@ conventions; when in doubt, do what Puzzle Log does.
   each dish kind's `top`/`bottom` in `menu.ts`; served only with `AUDIO_INSIGHTS_PUBLIC`.
 - People and their tastes (ADR 0034): `tastes.ts` (host profiles, score changes) and
   `guestDishes` in `guests.ts`; served only with `AUDIO_INSIGHTS_PUBLIC`.
+- Special visits (ADR 0035): tie-ins and spin-offs go under their chain via `CHAIN_VARIANTS` and
+  `SPECIAL_VISITS` (`variants.ts`, applied at import) and stay out of its score.
 - Ideas for later are in `docs/ROADMAP.md`.
 - Shared: Zod schemas and pure logic in `packages/shared` (consumed as TypeScript source).
 - Infra: AWS CDK in `infra/`, deployed by GitHub Actions on pushes to `main` using OIDC.
