@@ -38,7 +38,7 @@ const feedItem = (number: string, minutes = 120): FeedEpisode => ({
 function setup(episodes: Episode[], feed: FeedEpisode[]) {
   const deps = {
     episodes: new InMemoryEpisodeStore(episodes),
-    feed: { episodes: async () => feed } satisfies FeedSource,
+    feed: { episodes: async () => feed } as FeedSource,
     early: new MemoryEarlyStore(),
     runner: new FakeRunner(),
     alerts: new FakeAlerts(),
@@ -558,6 +558,50 @@ describe('the back catalogue (ADR 0026)', () => {
     expect(await deps.early.get('Episode 100 with Someone')).toMatchObject({
       status: 'queued',
       kind: 'backlog',
+    });
+  });
+
+  it("finds an old episode's audio by its title when the feed gives it no number", async () => {
+    const deps = setup(
+      [
+        episode('120', '2017-05-11', {
+          slug: "Carl's Jr. 2 with Someone",
+          title: "Carl's Jr. 2 with Someone",
+        }),
+        episode('119', '2017-05-04'), // nothing in the feed by number or title
+      ],
+      [],
+    );
+    deps.feed.audio = async () => [
+      {
+        number: '',
+        title: 'Carl’s Jr. 2 with Someone',
+        releaseDate: '2017-05-11',
+        audioUrl: 'https://audio.example/carls.mp3',
+        durationSeconds: 90 * 60,
+      },
+      // A Doughboys Double with no number doesn't match a main-show title.
+      {
+        number: '',
+        title: 'DD11 - Episode 119 with Someone',
+        releaseDate: '2017-05-15',
+        audioUrl: 'https://audio.example/dd11.mp3',
+      },
+    ];
+    const result = await startTranscriptions(deps, {
+      capMinutes: 6000,
+      backlog: true,
+      now: NOW,
+    });
+    expect(result.started).toEqual(["Carl's Jr. 2 with Someone"]);
+    expect(await deps.early.get("Carl's Jr. 2 with Someone")).toMatchObject({
+      audioUrl: 'https://audio.example/carls.mp3',
+      audioMinutes: 90,
+      kind: 'backlog',
+    });
+    expect(result.skipped).toContainEqual({
+      slug: 'Episode 119 with Someone',
+      reason: 'no audio in the feed',
     });
   });
 

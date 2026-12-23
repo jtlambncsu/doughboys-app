@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { audioInsightsSchema, bitSchema, chainSlug } from '@doughboys-app/shared';
-import type { FeedSource } from '../feed/feed.js';
+import { feedAudioFinder, type FeedSource } from '../feed/feed.js';
 import type { EpisodeStore } from '../stores/types.js';
 import { readingSchema } from './claude.js';
 import { compareScores } from './compare.js';
@@ -189,7 +189,7 @@ export async function retranscribe(
   now = new Date(),
 ) {
   const result = { queued: [] as string[], skipped: [] as { slug: string; reason: string }[] };
-  const feed = new Map((await deps.feed.episodes()).map((item) => [item.number, item]));
+  const audioFor = await feedAudioFinder(deps.feed);
   for (const slug of slugs) {
     const [record, episode] = await Promise.all([
       deps.early.get(slug),
@@ -208,7 +208,7 @@ export async function retranscribe(
       skip('read through the API, not the back catalogue');
       continue;
     }
-    const item = feed.get(episode.number ?? '');
+    const item = audioFor(episode);
     const audioUrl = item?.audioUrl ?? record.audioUrl;
     if (!audioUrl) {
       skip('no audio in the feed');

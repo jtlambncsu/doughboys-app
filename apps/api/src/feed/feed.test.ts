@@ -1,6 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { descriptionText, durationSeconds, episodeFromFeed, isAudio, parseFeed } from './feed.js';
+import {
+  descriptionText,
+  durationSeconds,
+  episodeFromFeed,
+  feedAudioFinder,
+  isAudio,
+  parseFeed,
+  parseFeedAudio,
+  titleKey,
+} from './feed.js';
 
 const xml = readFileSync(new URL('./fixtures/doughboys-feed.xml', import.meta.url), 'utf8');
 
@@ -74,5 +83,54 @@ describe('episodeFromFeed', () => {
     });
     expect(episodeFromFeed(tmnt!, known).restaurant).toBe('TMNT Pizza');
     expect(episodeFromFeed(chipotle!, known)).not.toHaveProperty('wikiUrl');
+  });
+});
+
+describe('parseFeedAudio', () => {
+  it('keeps every item with audio, numbered or not', () => {
+    const items = parseFeedAudio(xml);
+    expect(items.map((item) => item.number)).toEqual(['', '570', '569', '568']);
+    expect(items[0]!.title).toMatch(/^UNLOCKED: /);
+  });
+});
+
+describe('titleKey', () => {
+  it('ignores case, punctuation, curly quotes, accents and an UNLOCKED prefix', () => {
+    expect(titleKey('UNLOCKED: Carl’s Jr. / Hardee’s 2 with Chris VanArtsdalen')).toBe(
+      titleKey("Carl's Jr./Hardee's 2 with Chris VanArtsdalen"),
+    );
+    expect(titleKey('Pollo Tropical & Café')).toBe('pollotropicalandcafe');
+  });
+});
+
+describe('feedAudioFinder', () => {
+  const audio = (title: string, number = '') => ({
+    number,
+    title,
+    releaseDate: '2017-01-01',
+    audioUrl: `https://audio.example/${encodeURIComponent(title)}.mp3`,
+  });
+
+  it('matches by number first, then by a title only one unnumbered item has', async () => {
+    const find = await feedAudioFinder({
+      episodes: async () => [{ ...audio('Arbys 9', '500'), number: '500' }],
+      audio: async () => [
+        audio('Arbys 9', '500'),
+        audio("Wendy's with Someone"),
+        audio('Twice'),
+        audio('Twice'),
+      ],
+    });
+    expect(find({ number: '500', title: 'Anything' })?.title).toBe('Arbys 9');
+    expect(find({ number: '12', title: 'Wendys with Someone' })?.title).toBe(
+      "Wendy's with Someone",
+    );
+    expect(find({ number: '13', title: 'Twice' })).toBeUndefined();
+    expect(find({ number: '14', title: 'Not there' })).toBeUndefined();
+  });
+
+  it('works with a source that only has numbered episodes', async () => {
+    const find = await feedAudioFinder({ episodes: async () => [] });
+    expect(find({ number: '1', title: 'Pilot' })).toBeUndefined();
   });
 });
