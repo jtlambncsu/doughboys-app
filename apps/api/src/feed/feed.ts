@@ -38,6 +38,8 @@ export function durationSeconds(text: string): number | undefined {
 /** Where the importer gets the feed. Tests pass a fake. */
 export interface FeedSource {
   episodes(): Promise<FeedEpisode[]>;
+  /** Every item with audio, numbered or not. Optional, so fakes can leave it out. */
+  audio?(): Promise<FeedAudio[]>;
 }
 
 /** HTML description → plain text, up to the promo boilerplate ("Watch this episode at…"). */
@@ -65,8 +67,19 @@ function textOf(value: unknown): string {
   return '';
 }
 
-/** Reads the feed's XML. Only numbered main-show episodes; bonus and unlocked ones are skipped. */
-export function parseFeed(xml: string): FeedEpisode[] {
+/** An item in the feed with audio, numbered or not (old episodes often carry no number). */
+export interface FeedAudio {
+  /** The itunes:episode number, or '' when the item has none. */
+  number: string;
+  title: string;
+  /** ISO date, YYYY-MM-DD. */
+  releaseDate: string;
+  audioUrl: string;
+  durationSeconds?: number;
+}
+
+/** Every item in the feed's XML with a date, numbered or not. */
+function parseItems(xml: string): FeedEpisode[] {
   // Attributes are kept for the enclosure's url; other elements read through textOf.
   const parser = new XMLParser({
     ignoreAttributes: false,
@@ -80,9 +93,9 @@ export function parseFeed(xml: string): FeedEpisode[] {
     unknown
   >[];
 
-  return items.flatMap((item) => {
-    const number = textOf(item['itunes:episode']).trim();
-    if (!/^\d+$/.test(number)) return [];
+  return items.flatMap((item): FeedEpisode[] => {
+    const raw = textOf(item['itunes:episode']).trim();
+    const number = /^\d+$/.test(raw) ? raw : '';
     const date = new Date(textOf(item.pubDate));
     if (Number.isNaN(date.getTime())) return [];
     const synopsis = descriptionText(textOf(item.description));
@@ -109,15 +122,87 @@ export function parseFeed(xml: string): FeedEpisode[] {
   });
 }
 
+/** Reads the feed's XML. Only numbered main-show episodes; bonus and unlocked ones are skipped. */
+export function parseFeed(xml: string): FeedEpisode[] {
+  return parseItems(xml).filter((item) => item.number !== '');
+}
+
+/** Every item with audio, numbered or not, for matching old episodes by title (ADR 0033). */
+export function parseFeedAudio(xml: string): FeedAudio[] {
+  return parseItems(xml).flatMap((item) =>
+    item.audioUrl
+      ? [
+          {
+            number: item.number,
+            title: item.title,
+            releaseDate: item.releaseDate,
+            audioUrl: item.audioUrl,
+            ...(item.durationSeconds !== undefined && { durationSeconds: item.durationSeconds }),
+          },
+        ]
+      : [],
+  );
+}
+
+/**
+ * A title for matching: "Carl’s Jr./Hardee’s 2 with Chris VanArtsdalen" and
+ * "UNLOCKED: Carl's Jr. / Hardee's 2 with Chris Van Artsdalen" both become
+ * "carlsjrhardees2withchrisvanartsdalen".
+ */
+export function titleKey(title: string): string {
+  return title
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/^\s*unlocked\s*:\s*/, '')
+    .replace(/&/g, 'and')
+    .replace(/[^a-z0-9]/g, '');
+}
+
+/**
+ * Finds an episode's audio: by its number, or for an old episode the feed gives no number,
+ * by its exact title when exactly one unnumbered item has it (ADR 0033).
+ */
+export async function feedAudioFinder(feed: FeedSource) {
+  const numbered = new Map((await feed.episodes()).map((item) => [item.number, item]));
+  const byTitle = new Map<string, FeedAudio[]>();
+  for (const item of (await feed.audio?.()) ?? []) {
+    if (item.number) continue;
+    const key = titleKey(item.title);
+    if (!key) continue;
+    byTitle.set(key, [...(byTitle.get(key) ?? []), item]);
+  }
+  return (episode: { number?: string; title: string }) => {
+    const item = numbered.get(episode.number ?? '');
+    if (item?.audioUrl) return item;
+    const matches = byTitle.get(titleKey(episode.title)) ?? [];
+    return matches.length === 1 ? matches[0] : undefined;
+  };
+}
+
 export class PodcastFeedSource implements FeedSource {
+  private xml?: Promise<string>;
+
   constructor(private readonly fetchImpl: typeof fetch = fetch) {}
 
+  /** One fetch per source, shared by episodes() and audio(). */
+  private text() {
+    this.xml ??= (async () => {
+      const response = await this.fetchImpl(FEED_URL, {
+        headers: { 'User-Agent': 'doughboys-app-importer/0.1 (fan project; read-only)' },
+      });
+      if (!response.ok) throw new Error(`Podcast feed ${response.status}`);
+      return response.text();
+    })();
+    return this.xml;
+  }
+
   async episodes() {
-    const response = await this.fetchImpl(FEED_URL, {
-      headers: { 'User-Agent': 'doughboys-app-importer/0.1 (fan project; read-only)' },
-    });
-    if (!response.ok) throw new Error(`Podcast feed ${response.status}`);
-    return parseFeed(await response.text());
+    return parseFeed(await this.text());
+  }
+
+  async audio() {
+    return parseFeedAudio(await this.text());
   }
 }
 

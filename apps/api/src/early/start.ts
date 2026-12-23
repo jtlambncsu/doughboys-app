@@ -1,4 +1,4 @@
-import type { FeedSource } from '../feed/feed.js';
+import { feedAudioFinder, type FeedSource } from '../feed/feed.js';
 import type { EpisodeStore } from '../stores/types.js';
 import {
   transcriptKey,
@@ -108,7 +108,7 @@ export async function startTranscriptions(
   const skip = (slug: string, reason: string) => result.skipped.push({ slug, reason });
 
   // --- Queue what needs doing. ---
-  const feed = new Map((await deps.feed.episodes()).map((item) => [item.number, item]));
+  const audioFor = await feedAudioFinder(deps.feed);
   const recentSince = new Date(now.getTime() - RECENT_DAYS * 86_400_000).toISOString().slice(0, 10);
   const episodes = await deps.episodes.listEpisodes();
   // Episodes the wiki has scored only matter for test runs, so they wait their turn.
@@ -128,7 +128,7 @@ export async function startTranscriptions(
     const existing = records.get(episode.slug);
     const busy = existing?.status === 'transcribing' && isFresh(existing, now);
     if (existing && !(numbers && force && !busy)) continue;
-    const item = feed.get(episode.number ?? '');
+    const item = audioFor(episode);
     if (!item?.audioUrl) {
       skip(episode.slug, 'no audio in the feed');
       continue;
@@ -215,11 +215,12 @@ export async function startTranscriptions(
   }
   // --- Given up on in an earlier run? One more round, on regular capacity (no Spot
   // interruptions) and with the feed's current audio link, in case the old one went stale.
-  const numberOf = new Map(episodes.map((e) => [e.slug, e.number ?? '']));
+  const bySlug = new Map(episodes.map((e) => [e.slug, e]));
   for (const record of [...records.values()]) {
     if (record.status !== 'transcribe_failed' || gaveUp.includes(record.slug)) continue;
     if ((record.rounds ?? 1) >= MAX_ROUNDS) continue;
-    const audioUrl = feed.get(numberOf.get(record.slug) ?? '')?.audioUrl ?? record.audioUrl;
+    const episode = bySlug.get(record.slug);
+    const audioUrl = (episode && audioFor(episode)?.audioUrl) ?? record.audioUrl;
     if (!audioUrl) continue;
     const { taskArn: _taskArn, claimedMonth: _claimedMonth, ...rest } = record;
     const again: EarlyRecord = {

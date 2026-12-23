@@ -40,3 +40,4 @@ New decision? Copy [`0000-template.md`](0000-template.md) to the next number.
 | [0030](0030-transcribe-again.md)                    | Transcribing back-catalogue episodes again, and stopping Whisper's loops |
 | [0031](0031-no-spelling-prompt.md)                  | No spelling-hint prompt for the transcriber                              |
 | [0032](0032-food-you-can-act-on.md)                 | Food you can act on: what to order, best of each kind, Snack or Wack     |
+| [0033](0033-match-old-episodes-by-title.md)         | Finding old episodes' audio by title when the feed has no number         |
