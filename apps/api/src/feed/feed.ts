@@ -122,12 +122,12 @@ function parseItems(xml: string): FeedEpisode[] {
   });
 }
 
-/** Reads the feed's XML. Only numbered main-show episodes; bonus and unlocked ones are skipped. */
+/** Reads the feed's XML: the numbered items. Unlocked bonuses can carry a main episode's number. */
 export function parseFeed(xml: string): FeedEpisode[] {
   return parseItems(xml).filter((item) => item.number !== '');
 }
 
-/** Every item with audio, numbered or not, for matching old episodes by title (ADR 0033). */
+/** Every item with audio, numbered or not, for matching old episodes by title (ADR 0033, 0036). */
 export function parseFeedAudio(xml: string): FeedAudio[] {
   return parseItems(xml).flatMap((item) =>
     item.audioUrl
@@ -144,39 +144,81 @@ export function parseFeedAudio(xml: string): FeedAudio[] {
   );
 }
 
+const UNLOCKED = /^\s*unlocked\b[\s:!.\-–—]*/i;
+
 /**
  * A title for matching: "Carl’s Jr./Hardee’s 2 with Chris VanArtsdalen" and
  * "UNLOCKED: Carl's Jr. / Hardee's 2 with Chris Van Artsdalen" both become
- * "carlsjrhardees2withchrisvanartsdalen".
+ * "carlsjrhardees2withchrisvanartsdalen". An "UNLOCKED!" or "UNLOCKED: -" prefix and notes in
+ * brackets, like "(LIVE)", are left out too.
  */
 export function titleKey(title: string): string {
   return title
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
-    .replace(/^\s*unlocked\s*:\s*/, '')
+    .replace(UNLOCKED, '')
+    .replace(/\([^)]*\)/g, '')
     .replace(/&/g, 'and')
     .replace(/[^a-z0-9]/g, '');
 }
 
+/** An unlocked bonus put in the free feed, often under a main episode's number. */
+export const isUnlocked = (title: string) => UNLOCKED.test(title);
+
+const IGNORED_WORDS = new Set(['a', 'and', 'the', 'of', 'with', 'w', 'vs', 'live', 'unlocked']);
+
+/** The words of a title that can tell two episodes apart: names, places, chains. */
+function titleWords(title: string) {
+  const words = title
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/&/g, ' and ')
+    .split(/[^a-z0-9]+/);
+  return new Set(words.filter((word) => word.length > 1 && !IGNORED_WORDS.has(word)));
+}
+
+type FeedItem = Pick<FeedEpisode, 'number' | 'title' | 'audioUrl' | 'durationSeconds'>;
+type AudioItem = FeedItem & { audioUrl: string };
+
 /**
- * Finds an episode's audio: by its number, or for an old episode the feed gives no number,
- * by its exact title when exactly one unnumbered item has it (ADR 0033).
+ * Finds an episode's audio (ADR 0033, 0036). First by title, when exactly one feed item has
+ * it: the feed numbers some old episodes differently from the wiki. Then by number. The feed
+ * gives some numbers twice, usually to a main episode and an unlocked bonus, so then it takes
+ * the one item that isn't unlocked, or the one whose title shares the most words (guests'
+ * names, the chain) with the episode's. A tie matches nothing: wrong audio is worse than none.
  */
 export async function feedAudioFinder(feed: FeedSource) {
-  const numbered = new Map((await feed.episodes()).map((item) => [item.number, item]));
-  const byTitle = new Map<string, FeedAudio[]>();
-  for (const item of (await feed.audio?.()) ?? []) {
-    if (item.number) continue;
-    const key = titleKey(item.title);
-    if (!key) continue;
-    byTitle.set(key, [...(byTitle.get(key) ?? []), item]);
-  }
+  const source: FeedItem[] = feed.audio ? await feed.audio() : await feed.episodes();
+  const items = source.filter((item): item is AudioItem => Boolean(item.audioUrl));
+  const group = (key: (item: AudioItem) => string) => {
+    const groups = new Map<string, AudioItem[]>();
+    for (const item of items) {
+      const k = key(item);
+      if (k) groups.set(k, [...(groups.get(k) ?? []), item]);
+    }
+    return groups;
+  };
+  const byTitle = group((item) => titleKey(item.title));
+  const byNumber = group((item) => item.number);
+
   return (episode: { number?: string; title: string }) => {
-    const item = numbered.get(episode.number ?? '');
-    if (item?.audioUrl) return item;
-    const matches = byTitle.get(titleKey(episode.title)) ?? [];
-    return matches.length === 1 ? matches[0] : undefined;
+    const titled = byTitle.get(titleKey(episode.title)) ?? [];
+    if (titled.length === 1) return titled[0];
+    const numbered = byNumber.get(episode.number ?? '') ?? [];
+    if (numbered.length <= 1) return numbered[0];
+    const main = numbered.filter((item) => !isUnlocked(item.title));
+    if (main.length === 1) return main[0];
+    const words = titleWords(episode.title);
+    const scored = (main.length ? main : numbered)
+      .map((item) => ({
+        item,
+        shared: [...titleWords(item.title)].filter((word) => words.has(word)).length,
+      }))
+      .sort((a, b) => b.shared - a.shared);
+    const [best, next] = scored;
+    return best && best.shared > 0 && best.shared > (next?.shared ?? 0) ? best.item : undefined;
   };
 }
 

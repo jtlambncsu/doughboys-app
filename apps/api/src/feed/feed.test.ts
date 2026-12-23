@@ -7,6 +7,7 @@ import {
   feedRestaurant,
   feedAudioFinder,
   isAudio,
+  isUnlocked,
   parseFeed,
   parseFeedAudio,
   titleKey,
@@ -102,6 +103,23 @@ describe('titleKey', () => {
     );
     expect(titleKey('Pollo Tropical & Café')).toBe('pollotropicalandcafe');
   });
+
+  it('also ignores an "UNLOCKED!" prefix and notes in brackets', () => {
+    expect(titleKey("UNLOCKED! Chili's with Eva Anderson")).toBe(
+      titleKey("Chili's with Eva Anderson"),
+    );
+    expect(titleKey('Bojangles with Jesse Farrar and Mike Hale (LIVE)')).toBe(
+      titleKey('Bojangles with Jesse Farrar and Mike Hale'),
+    );
+  });
+});
+
+describe('isUnlocked', () => {
+  it('spots an unlocked bonus however its prefix is punctuated', () => {
+    expect(isUnlocked('UNLOCKED! - Wige Hard: A Doughboys Holiday Special')).toBe(true);
+    expect(isUnlocked('Unlocked: Tarot Pizza')).toBe(true);
+    expect(isUnlocked('Qwench Juice Bar with Eliza Skinner')).toBe(false);
+  });
 });
 
 describe('feedAudioFinder', () => {
@@ -128,6 +146,42 @@ describe('feedAudioFinder', () => {
     );
     expect(find({ number: '13', title: 'Twice' })).toBeUndefined();
     expect(find({ number: '14', title: 'Not there' })).toBeUndefined();
+  });
+
+  it('finds an episode by title when the feed numbers it differently', async () => {
+    const find = await feedAudioFinder({
+      episodes: async () => [],
+      audio: async () => [audio('Din Tai Fung with Farley Elliott', '339')],
+    });
+    expect(find({ number: '337', title: 'Din Tai Fung with Farley Elliott' })?.number).toBe('339');
+  });
+
+  it('picks the main episode when an unlocked bonus shares its number', async () => {
+    const find = await feedAudioFinder({
+      episodes: async () => [],
+      audio: async () => [
+        audio('UNLOCKED! - Wige Hard: A Doughboys Holiday Special', '413'),
+        audio('Qwench Juice Bar with Eliza Skinner', '413'),
+      ],
+    });
+    expect(find({ number: '413', title: 'Qwench with Eliza' })?.title).toBe(
+      'Qwench Juice Bar with Eliza Skinner',
+    );
+  });
+
+  it('picks by shared names between two main items, and gives up on a tie', async () => {
+    const items = [
+      audio('Din Tai Fung with Farley Elliott', '339'),
+      audio("Munch Madness: Jimmy John's vs Jersey Mike's with Mano Agapion & Betsy Sodaro", '339'),
+    ];
+    const find = await feedAudioFinder({ episodes: async () => [], audio: async () => items });
+    expect(
+      find({
+        number: '339',
+        title: "Hero's Journey: Sub-Optimal with Mano Agapion and Betsy Sodaro",
+      })?.title,
+    ).toMatch(/Munch Madness/);
+    expect(find({ number: '339', title: 'Something Else' })).toBeUndefined();
   });
 
   it('works with a source that only has numbered episodes', async () => {
