@@ -1,4 +1,4 @@
-# 0032. Finding old episodes' audio by title when the feed has no number
+# 0033. Finding old episodes' audio by title when the feed has no number
 
 - **Status:** Accepted
 - **Date:** 2026-12-22

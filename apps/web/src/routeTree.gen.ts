@@ -15,8 +15,10 @@ import { Route as ErasRouteImport } from './routes/eras'
 import { Route as MeRouteImport } from './routes/me'
 import { Route as MenuRouteImport } from './routes/menu'
 import { Route as NickVsMitchRouteImport } from './routes/nick-vs-mitch'
+import { Route as OrderRouteImport } from './routes/order'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RankingsRouteImport } from './routes/rankings'
+import { Route as SnackOrWackRouteImport } from './routes/snack-or-wack'
 import { Route as StatsRouteImport } from './routes/stats'
 import { Route as ChainsSlugRouteImport } from './routes/chains/$slug'
 import { Route as DraftsIndexRouteImport } from './routes/drafts/index'
@@ -60,6 +62,11 @@ const NickVsMitchRoute = NickVsMitchRouteImport.update({
   path: '/nick-vs-mitch',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OrderRoute = OrderRouteImport.update({
+  id: '/order',
+  path: '/order',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
@@ -68,6 +75,11 @@ const PrivacyRoute = PrivacyRouteImport.update({
 const RankingsRoute = RankingsRouteImport.update({
   id: '/rankings',
   path: '/rankings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SnackOrWackRoute = SnackOrWackRouteImport.update({
+  id: '/snack-or-wack',
+  path: '/snack-or-wack',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StatsRoute = StatsRouteImport.update({
@@ -138,8 +150,10 @@ export interface FileRoutesByFullPath {
   '/me': typeof MeRoute
   '/menu': typeof MenuRoute
   '/nick-vs-mitch': typeof NickVsMitchRoute
+  '/order': typeof OrderRoute
   '/privacy': typeof PrivacyRoute
   '/rankings': typeof RankingsRoute
+  '/snack-or-wack': typeof SnackOrWackRoute
   '/stats': typeof StatsRoute
   '/chains/$slug': typeof ChainsSlugRoute
   '/drafts/$id': typeof DraftsIdRoute
@@ -160,8 +174,10 @@ export interface FileRoutesByTo {
   '/me': typeof MeRoute
   '/menu': typeof MenuRoute
   '/nick-vs-mitch': typeof NickVsMitchRoute
+  '/order': typeof OrderRoute
   '/privacy': typeof PrivacyRoute
   '/rankings': typeof RankingsRoute
+  '/snack-or-wack': typeof SnackOrWackRoute
   '/stats': typeof StatsRoute
   '/chains/$slug': typeof ChainsSlugRoute
   '/drafts/$id': typeof DraftsIdRoute
@@ -183,8 +199,10 @@ export interface FileRoutesById {
   '/me': typeof MeRoute
   '/menu': typeof MenuRoute
   '/nick-vs-mitch': typeof NickVsMitchRoute
+  '/order': typeof OrderRoute
   '/privacy': typeof PrivacyRoute
   '/rankings': typeof RankingsRoute
+  '/snack-or-wack': typeof SnackOrWackRoute
   '/stats': typeof StatsRoute
   '/chains/$slug': typeof ChainsSlugRoute
   '/drafts/$id': typeof DraftsIdRoute
@@ -207,8 +225,10 @@ export interface FileRouteTypes {
     | '/me'
     | '/menu'
     | '/nick-vs-mitch'
+    | '/order'
     | '/privacy'
     | '/rankings'
+    | '/snack-or-wack'
     | '/stats'
     | '/chains/$slug'
     | '/drafts/$id'
@@ -229,8 +249,10 @@ export interface FileRouteTypes {
     | '/me'
     | '/menu'
     | '/nick-vs-mitch'
+    | '/order'
     | '/privacy'
     | '/rankings'
+    | '/snack-or-wack'
     | '/stats'
     | '/chains/$slug'
     | '/drafts/$id'
@@ -251,8 +273,10 @@ export interface FileRouteTypes {
     | '/me'
     | '/menu'
     | '/nick-vs-mitch'
+    | '/order'
     | '/privacy'
     | '/rankings'
+    | '/snack-or-wack'
     | '/stats'
     | '/chains/$slug'
     | '/drafts/$id'
@@ -274,8 +298,10 @@ export interface RootRouteChildren {
   MeRoute: typeof MeRoute
   MenuRoute: typeof MenuRoute
   NickVsMitchRoute: typeof NickVsMitchRoute
+  OrderRoute: typeof OrderRoute
   PrivacyRoute: typeof PrivacyRoute
   RankingsRoute: typeof RankingsRoute
+  SnackOrWackRoute: typeof SnackOrWackRoute
   StatsRoute: typeof StatsRoute
   ChainsSlugRoute: typeof ChainsSlugRoute
   DraftsIdRoute: typeof DraftsIdRoute
@@ -334,6 +360,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NickVsMitchRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/order': {
+      id: '/order'
+      path: '/order'
+      fullPath: '/order'
+      preLoaderRoute: typeof OrderRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/privacy': {
       id: '/privacy'
       path: '/privacy'
@@ -346,6 +379,13 @@ declare module '@tanstack/react-router' {
       path: '/rankings'
       fullPath: '/rankings'
       preLoaderRoute: typeof RankingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/snack-or-wack': {
+      id: '/snack-or-wack'
+      path: '/snack-or-wack'
+      fullPath: '/snack-or-wack'
+      preLoaderRoute: typeof SnackOrWackRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/stats': {
@@ -442,8 +482,10 @@ const rootRouteChildren: RootRouteChildren = {
   MeRoute: MeRoute,
   MenuRoute: MenuRoute,
   NickVsMitchRoute: NickVsMitchRoute,
+  OrderRoute: OrderRoute,
   PrivacyRoute: PrivacyRoute,
   RankingsRoute: RankingsRoute,
+  SnackOrWackRoute: SnackOrWackRoute,
   StatsRoute: StatsRoute,
   ChainsSlugRoute: ChainsSlugRoute,
   DraftsIdRoute: DraftsIdRoute,

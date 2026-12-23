@@ -9,6 +9,8 @@ import {
   compareHosts,
   buildRankings,
   buildMenuHallOfFame,
+  buildOrderGuide,
+  buildSnackOrWack,
   buildEras,
   themeSummary,
   chainRow,
@@ -134,6 +136,12 @@ export const handlers = [
   http.get('/api/rankings', () => HttpResponse.json(buildRankings(db.summaries(), db.ratings()))),
   http.get('/api/menu', () =>
     HttpResponse.json(buildMenuHallOfFame(db.summaries(), db.ratings(), db.insights())),
+  ),
+  http.get('/api/order-guide', () =>
+    HttpResponse.json(buildOrderGuide(db.summaries(), db.insights())),
+  ),
+  http.get('/api/snack-or-wack', () =>
+    HttpResponse.json(buildSnackOrWack(db.summaries(), db.insights())),
   ),
   http.get('/api/eras', () =>
     HttpResponse.json(buildEras(db.summaries(), db.ratings(), db.insights())),

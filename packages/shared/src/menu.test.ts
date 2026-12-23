@@ -102,6 +102,10 @@ describe('buildMenuHallOfFame', () => {
       ['burger', undefined, 'Whopper'],
       ['side', 'Fries', undefined],
     ]);
+    expect(menu.kinds.map((k) => [k.top.map((i) => i.item), k.bottom.map((i) => i.item)])).toEqual([
+      [[], ['Whopper']],
+      [['Fries'], []],
+    ]);
   });
 });
 

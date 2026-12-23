@@ -94,6 +94,42 @@ function MostOrdered({ items }: { items: OrderedItem[] }) {
   );
 }
 
+/** One side of a kind of dish: ranked across every chain. */
+function KindList({ title, items }: { title: string; items: MenuItem[] }) {
+  return (
+    <div className="bg-card min-w-0 rounded-xl border p-3">
+      <h3 className="mb-1 text-sm font-semibold">{title}</h3>
+      {items.length ? (
+        <ol aria-label={title} className="divide-y">
+          {items.map((item, n) => (
+            <li key={`${item.chain.slug}/${item.item}`}>
+              <Link
+                to="/chains/$slug"
+                params={{ slug: item.chain.slug }}
+                className="hover:bg-accent -mx-1 flex gap-2 rounded-md px-1 py-1.5 text-sm"
+              >
+                <span className="text-muted-foreground w-4 text-right tabular-nums">{n + 1}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">
+                    <span className="font-medium">{item.item}</span>{' '}
+                    <span className="text-muted-foreground">at {item.chain.name}</span>
+                  </span>
+                  <span className="text-muted-foreground block truncate text-xs">
+                    {verdicts(item)}
+                    {item.notes[0] && ` · “${item.notes[0]}”`}
+                  </span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="text-muted-foreground text-sm">None yet</p>
+      )}
+    </div>
+  );
+}
+
 function ByKind({ kinds }: { kinds: MenuKind[] }) {
   const [open, setOpen] = useState(kinds[0]?.kind);
   const shown = kinds.find((k) => k.kind === open);
@@ -101,7 +137,7 @@ function ByKind({ kinds }: { kinds: MenuKind[] }) {
   return (
     <section className="space-y-2" aria-labelledby="by-kind">
       <h2 id="by-kind" className="font-heading text-lg font-semibold">
-        Best and worst by kind of dish
+        Best of each kind, across every chain
       </h2>
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Kind of dish">
         {kinds.map((k) => (
@@ -120,34 +156,10 @@ function ByKind({ kinds }: { kinds: MenuKind[] }) {
         ))}
       </div>
       {shown && (
-        <dl className="bg-card grid gap-3 rounded-xl border p-3 text-sm sm:grid-cols-2">
-          {(['best', 'worst'] as const).map((side) => {
-            const item = shown[side];
-            return (
-              <div key={side}>
-                <dt className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
-                  {side === 'best' ? 'Most loved' : 'Most hated'}
-                </dt>
-                <dd>
-                  {item ? (
-                    <Link
-                      to="/chains/$slug"
-                      params={{ slug: item.chain.slug }}
-                      className="underline-offset-2 hover:underline"
-                    >
-                      <span className="font-medium">{item.item}</span> at {item.chain.name}
-                    </Link>
-                  ) : (
-                    <span className="text-muted-foreground">None yet</span>
-                  )}
-                  {item && (
-                    <span className="text-muted-foreground block text-xs">{verdicts(item)}</span>
-                  )}
-                </dd>
-              </div>
-            );
-          })}
-        </dl>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <KindList title={`Best ${shown.label.toLowerCase()}`} items={shown.top} />
+          <KindList title={`Worst ${shown.label.toLowerCase()}`} items={shown.bottom} />
+        </div>
       )}
     </section>
   );

@@ -127,7 +127,7 @@ export function parseFeed(xml: string): FeedEpisode[] {
   return parseItems(xml).filter((item) => item.number !== '');
 }
 
-/** Every item with audio, numbered or not, for matching old episodes by title (ADR 0032). */
+/** Every item with audio, numbered or not, for matching old episodes by title (ADR 0033). */
 export function parseFeedAudio(xml: string): FeedAudio[] {
   return parseItems(xml).flatMap((item) =>
     item.audioUrl
@@ -161,7 +161,7 @@ export function titleKey(title: string): string {
 
 /**
  * Finds an episode's audio: by its number, or for an old episode the feed gives no number,
- * by its exact title when exactly one unnumbered item has it (ADR 0032).
+ * by its exact title when exactly one unnumbered item has it (ADR 0033).
  */
 export async function feedAudioFinder(feed: FeedSource) {
   const numbered = new Map((await feed.episodes()).map((item) => [item.number, item]));

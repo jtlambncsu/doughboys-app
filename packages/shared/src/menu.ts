@@ -44,6 +44,9 @@ const menuKindSchema = z.object({
   items: z.number(),
   best: menuItemSchema.optional(),
   worst: menuItemSchema.optional(),
+  /** The best of this kind across every chain (most loved first), and the worst. */
+  top: z.array(menuItemSchema),
+  bottom: z.array(menuItemSchema),
 });
 export type MenuKind = z.infer<typeof menuKindSchema>;
 
@@ -148,15 +151,19 @@ export function buildMenuHallOfFame(
   const kinds: MenuKind[] = itemKindSchema.options.flatMap((kind) => {
     const ofKind = eligible.filter((i) => i.kind === kind);
     if (!ofKind.length) return [];
-    const best = [...ofKind].sort((a, b) => b.score - a.score || tie(a, b))[0];
-    const worst = [...ofKind].sort((a, b) => a.score - b.score || tie(a, b))[0];
+    const top = ofKind.filter((i) => i.score > 0).sort((a, b) => b.score - a.score || tie(a, b));
+    const bottom = ofKind.filter((i) => i.score < 0).sort((a, b) => a.score - b.score || tie(a, b));
+    const best = top[0];
+    const worst = bottom[0];
     return [
       {
         kind,
         label: ITEM_KIND_LABEL[kind],
         items: ofKind.length,
-        ...(best && best.score > 0 && { best }),
-        ...(worst && worst.score < 0 && { worst }),
+        ...(best && { best }),
+        ...(worst && { worst }),
+        top: top.slice(0, 5),
+        bottom: bottom.slice(0, 3),
       },
     ];
   });

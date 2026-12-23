@@ -8,6 +8,8 @@ import {
   compareHosts,
   buildRankings,
   buildMenuHallOfFame,
+  buildOrderGuide,
+  buildSnackOrWack,
   buildEras,
   type Rankings,
   type MenuHallOfFame,
@@ -162,10 +164,22 @@ export function createCatalog(
     cacheMs,
   );
 
+  // Food you can act on (ADR 0032): what to order at each chain, and every Snack or Wack call.
+  const orderGuide = cached(
+    async () => buildOrderGuide(await episodes(), await insights()),
+    cacheMs,
+  );
+  const snackOrWack = cached(
+    async () => buildSnackOrWack(await episodes(), await insights()),
+    cacheMs,
+  );
+
   return {
     episodes,
     rankings,
     menu,
+    orderGuide,
+    snackOrWack,
     eras,
     guests,
     ratings,

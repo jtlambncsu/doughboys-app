@@ -283,6 +283,8 @@ describe('audio insights (ADR 0019)', () => {
     expect(chain.body).not.toHaveProperty('whatToOrder');
     expect(chain.body).not.toHaveProperty('scoreChanges');
     await request(app).get('/api/menu').expect(404);
+    await request(app).get('/api/order-guide').expect(404);
+    await request(app).get('/api/snack-or-wack').expect(404);
     expect((await request(app).get('/api/eras').expect(200)).body.read).toBe(0);
   });
 
@@ -300,6 +302,16 @@ describe('audio insights (ADR 0019)', () => {
     });
     const eras = await request(app).get('/api/eras').expect(200);
     expect(eras.body.read).toBeGreaterThan(0);
+
+    const guide = await request(app).get('/api/order-guide').expect(200);
+    expect(guide.body[0]).toMatchObject({ chain: { slug: 'taco-bell' } });
+    expect(guide.body[0].order[0].item).toBe('Crunchwrap Supreme');
+    const calls = await request(app).get('/api/snack-or-wack').expect(200);
+    expect(calls.body.calls[0]).toMatchObject({
+      item: 'Takis',
+      person: 'Nick Wiger',
+      verdict: 'snack',
+    });
   });
 
   it('adds what they thought to episodes, and what to order and score changes to chains', async () => {
