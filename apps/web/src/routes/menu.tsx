@@ -97,7 +97,7 @@ function MostOrdered({ items }: { items: OrderedItem[] }) {
 /** One side of a kind of dish: ranked across every chain. */
 function KindList({ title, items }: { title: string; items: MenuItem[] }) {
   return (
-    <div className="bg-card rounded-xl border p-3">
+    <div className="bg-card min-w-0 rounded-xl border p-3">
       <h3 className="mb-1 text-sm font-semibold">{title}</h3>
       {items.length ? (
         <ol aria-label={title} className="divide-y">
@@ -156,7 +156,7 @@ function ByKind({ kinds }: { kinds: MenuKind[] }) {
         ))}
       </div>
       {shown && (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <KindList title={`Best ${shown.label.toLowerCase()}`} items={shown.top} />
           <KindList title={`Worst ${shown.label.toLowerCase()}`} items={shown.bottom} />
         </div>
