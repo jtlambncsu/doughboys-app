@@ -4,6 +4,7 @@ import type { User } from 'oidc-client-ts';
 import { authEnabled, cognitoLogoutUrl, userManager } from './config';
 import { FanAuthContext, type FanAuth } from './fan';
 import { clearLinkedSignInRetry, retryLinkedSignIn } from './linking';
+import { useResumeSession } from './resume';
 
 /** Local development without Cognito: always signed in as the local API's dev fan. */
 const localDevFan: FanAuth = {
@@ -24,8 +25,10 @@ function CognitoFan({ children, onSignOut }: { children: ReactNode; onSignOut: (
   useEffect(() => {
     retryLinkedSignIn(error?.message, () => void signinRedirect({ state: { returnTo: '/' } }));
   }, [error, signinRedirect]);
+  const resuming = useResumeSession(auth);
   const fan: FanAuth = {
-    status: auth.isLoading ? 'loading' : auth.isAuthenticated ? 'signedIn' : 'signedOut',
+    status:
+      auth.isLoading || resuming ? 'loading' : auth.isAuthenticated ? 'signedIn' : 'signedOut',
     email: auth.user?.profile.email,
     isAdmin: inGroup(auth.user?.profile['cognito:groups'], 'admins'),
     signIn: () =>

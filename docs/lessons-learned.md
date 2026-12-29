@@ -377,3 +377,20 @@ score is above 5. A fixture from the real Trader Joe's page covers it.
 **Lesson:** A rule for odd values ("cap joke scores at 5") hides data from a different
 scale. Before writing a rule like that, list the real values; here one script over every
 page showed the whole range in a minute.
+
+## Signed out every time the app was opened
+
+**Symptom:** Opening the app usually showed "Sign in", even though tokens were saved in
+`localStorage` and Cognito's refresh tokens last 30 days.
+
+**Cause:** Access tokens last an hour. `automaticSilentRenew` in `oidc-client-ts` renews a
+token shortly before it expires, but only on a timer while the page is open. Opened after more
+than an hour, the saved token is already expired: the library cancels its timers, and
+`react-oidc-context` reports `isAuthenticated: false` without ever trying the refresh token.
+
+**Fix:** `useResumeSession` (`apps/web/src/auth/resume.ts`) calls `signinSilent()` once on
+load when the saved user is expired but has a refresh token, and reports "loading" meanwhile
+so no "Sign in" button flashes. If the refresh token is no longer good, it forgets the user.
+
+**Lesson:** "Silent renew" libraries usually mean "renew while running". Test a session the
+way people use the app: close it, come back the next day.
